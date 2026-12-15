@@ -56,12 +56,24 @@ function makeShape(kind){
   for(let i=0;i<count;i++){
     const u=random(),v=random(),w=random();let x,y,z,a;
     if(kind===0){
-      if(u<.30){const tile=i%36,cx=(tile%6-2.5)*cell,cz=(Math.floor(tile/6)-2.5)*cell;x=cx+(v-.5)*cell*.94;z=cz+(w-.5)*cell*.94;if(i%2===0)x=cx+(v<.5?-.47:.47)*cell;else z=cz+(w<.5?-.47:.47)*cell;y=-.70;a=.22+random()*.16;}
+      if(u<.30){
+        const tile=i%36,cx=(tile%6-2.5)*cell,cz=(Math.floor(tile/6)-2.5)*cell;
+        x=cx+(v-.5)*cell*.94;z=cz+(w-.5)*cell*.94;
+        // Sample all four edges independently of the tile index.
+        if(Math.floor(i/36)%2===0)x=cx+(v<.5?-.47:.47)*cell;
+        else z=cz+(w<.5?-.47:.47)*cell;
+        y=-.70;a=.34+random()*.16;
+      }
       else if(u<.60){const wall=walls[i%walls.length],face=i%5;x=(wall[0]-2.5)*cell+(v-.5)*cell*.88;z=(wall[1]-2.5)*cell+(w-.5)*cell*.88;y=-.70+random()*.57;if(face===0)y=-.13;if(face===1)x=(wall[0]-2.5)*cell-cell*.44;if(face===2)x=(wall[0]-2.5)*cell+cell*.44;if(face===3)z=(wall[1]-2.5)*cell-cell*.44;if(face===4)z=(wall[1]-2.5)*cell+cell*.44;a=.30+random()*.28;}
-      else if(u<.77){const path=routePosition(v);x=path[0]+gaussian()*.018;z=path[1]+gaussian()*.018;y=-.64;a=.28;}
+      else if(u<.77){const path=routePosition(v);x=path[0]+gaussian()*.018;z=path[1]+gaussian()*.018;y=-.64;a=.51;}
       else if(u<.85){x=gaussian()*.018;y=-.60;z=gaussian()*.018;a=.88;}
       else if(u<.94){const goal=routePoint(route.length-1),angle=v*tau,r=.16+(w-.5)*.035;x=goal[0]+Math.cos(angle)*r;z=goal[1]+Math.sin(angle)*r;y=-.65+random()*.8;a=.65;}
       else{const angle=v*tau,h=w*2-1,r=Math.sqrt(1-h*h)*.105;x=Math.cos(angle)*r;y=-.43+h*.105;z=Math.sin(angle)*r;a=.99;}
+      // Raise and tilt the board so the route clears the walls in projection.
+      const height=y+.47;
+      y=.86*(height*Math.cos(.32)+z*Math.sin(.32));
+      z=.86*(z*Math.cos(.32)-height*Math.sin(.32));
+      x*=.86;
     }else if(kind===1){
       if(u<.22){const batch=i%3,row=Math.floor(i/3)%2,token=Math.floor(i/6)%5;x=-1.95+token*.16+(v-.5)*.105;y=.94-batch*.28-row*.105+(w-.5)*.055;z=-.1+random()*.08;a=row===0?.32:.60;}
       else if(u<.48){const layer=i%3,side=i%4;x=-.28+layer*.16+(v-.5)*.64;y=.70+(w-.5)*.85;z=layer*.22-.22;if(side===0)x=-.28+layer*.16-.32;if(side===1)x=-.28+layer*.16+.32;if(side===2)y=.70-.425;if(side===3)y=.70+.425;a=.38+random()*.23;}
@@ -229,7 +241,7 @@ function drawLevel(now){return drawStart<0?1:easeInOut((now-drawStart)/1.8);}
 function animated(data,k,kind,t){
   let x=data[k],y=data[k+1],z=data[k+2],alpha=data[k+3];
   const i=k/4,phase=meta[i*3+2];
-  if(kind===0&&data[k+3]>.85){const p=routePosition(data[k+3]>.95?Math.min(sceneTime/3.1,.99999):t*.28+phase);x+=p[0];z+=p[1];}
+  if(kind===0&&data[k+3]>.85){const p=routePosition(data[k+3]>.95?Math.min(sceneTime/5.2,.99999):t*.28+phase);x+=.86*p[0];y+=.86*Math.sin(.32)*p[1];z+=.86*Math.cos(.32)*p[1];}
   else if(kind===1&&data[k+3]>.85){if(data[k+3]>.95)x+=-1.8+((t*.7+phase)%1)*1.65;else{const p=trainingPosition(t*.27+phase);x+=p[0];y+=p[1];z+=p[2];}alpha*=.12+.88*Math.pow(.5+.5*Math.cos(phase*tau*3),8);}
   else if(kind===2&&data[k+3]>.85){const pair=Math.round(y/1.28)+1,angle=t*.55*Math.pow(.3,pair),c=Math.cos(angle),s=Math.sin(angle);const nx=c*x-s*z;z=s*x+c*z;x=nx;}
   else if(kind===4){x+=Math.sin(t*1.2+phase*20)*.013;y+=Math.cos(t+phase*17)*.013;}
@@ -289,7 +301,7 @@ vec2 rectPoint(float s,vec2 h,out vec2 nrm){
   nrm=vec2(-1.,0.);return vec2(-h.x,-h.y+d);
 }
 vec4 animate(vec4 p,float kind){
-  if(kind>-.5&&kind<.5&&p.w>.85){vec2 path=routePosition(p.w>.95?min(uSceneTime/3.1,.99999):uTime*.28+aMeta.z);p.xz+=path;}
+  if(kind>-.5&&kind<.5&&p.w>.85){vec2 path=routePosition(p.w>.95?min(uSceneTime/5.2,.99999):uTime*.28+aMeta.z);p.xyz+=.86*vec3(path.x,path.y*sin(.32),path.y*cos(.32));}
   else if(kind>.5&&kind<1.5&&p.w>.85){
     if(p.w>.95)p.x+=-1.8+fract(uTime*.7+aMeta.z)*1.65;
     else{float phase=uTime*.27+aMeta.z;p.xy+=trainingPosition(phase);p.z+=.08*sin(fract(phase)*12.5663706);}
@@ -398,8 +410,8 @@ function target(w,h,old){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Framebuffer incomplete');
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{t,f,w,h};
 }
-// Project the mountain contours once for browsers without WebGL.
-function fallbackRidge(){
+// Project the opening gridworld once for browsers without WebGL.
+function fallbackGrid(){
   const still=document.createElement('canvas');
   still.width=still.height=800;
   const ctx=still.getContext('2d');
@@ -409,15 +421,19 @@ function fallbackRidge(){
   gradient.addColorStop(.5,'#f5f2eb');
   gradient.addColorStop(1,'#cfae6e');
   ctx.fillStyle=gradient;
-  const points=shapes[NAMES.ridge];
+  const points=shapes[NAMES.rl];
   for(let i=0;i<points.length;i+=4){
-    ctx.globalAlpha=points[i+3]*.78;
-    ctx.fillRect(400+points[i]*195,400-points[i+1]*195,2,2);
+    const [x,y,z,alpha]=animated(points,i,NAMES.rl,0);
+    const depth=z*Math.cos(.2)-x*Math.sin(.2);
+    const scale=180/(1+.11*(depth*Math.cos(.53)-y*Math.sin(.53)));
+    ctx.globalAlpha=alpha*.85;
+    ctx.fillRect(400+(x*Math.cos(.2)+z*Math.sin(.2))*scale,
+      400-(y*Math.cos(.53)+depth*Math.sin(.53))*scale,2,2);
   }
   fallback.append(still);
 }
 function useFallback(error){
-  if(fallback&&plates[0].classList.contains('fl-hero')&&!fallback.firstChild)fallbackRidge();
+  if(fallback&&plates[0].classList.contains('fl-hero')&&!fallback.firstChild)fallbackGrid();
   if(error)console.warn('Mono frame: using the CSS frame.',error);
   if(gl){gl.getExtension('WEBGL_lose_context')?.loseContext();gl=null;}
   const replacement=canvas.cloneNode();canvas.replaceWith(replacement);canvas=replacement;html.classList.add('no-gl');
@@ -503,7 +519,7 @@ function render(now){
   if(caption&&caption.hidden!==hideCaption)caption.hidden=hideCaption;
   if(!gl){
     if(fallback){
-      fallback.classList.toggle('show-ridge',activePlate===0);
+      fallback.classList.toggle('show-grid',activePlate===0);
       fallback.style.left=(fx-hw)+'px';fallback.style.top=(fy-hh)+'px';
       fallback.style.width=(hw*2)+'px';fallback.style.height=(hh*2)+'px';
     }
@@ -555,7 +571,7 @@ function tick(){
   if(animatingScene()){
     time+=dt;sceneTime+=dt;
     if(morph<1)morph=Math.min(1,morph+dt/morphDuration);
-    else{elapsed+=dt;if(elapsed>=(topic===FRAME?frameHold:topic===NAMES.ridge?7:hold)){
+    else{elapsed+=dt;if(elapsed>=(topic===FRAME?frameHold:(topic===NAMES.ridge||topic===NAMES.rl)?7:hold)){
       if(hoverScene)elapsed=0;
       else if(sequence.length>1||sequence[0]!==topic){seqIndex=(seqIndex+1)%sequence.length;select(sequence[seqIndex]);}
       else elapsed=0;
