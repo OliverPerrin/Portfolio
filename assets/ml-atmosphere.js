@@ -11,6 +11,11 @@ const medium=matchMedia('(max-width: 1100px)');
 const fallback=document.querySelector('.fl-fallback');
 const caption=document.querySelector('.fl-caption');
 const plates=[...document.querySelectorAll('.fl-plate')];
+// A real slot keeps the opening frame clear of wrapped copy and mobile browser bars.
+const mobileWindow=document.createElement('div');
+mobileWindow.className='fl-mobile-window';
+mobileWindow.setAttribute('aria-hidden','true');
+plates[0].insertBefore(mobileWindow,plates[0].querySelector('.fl-intro'));
 
 // ---------- Scenes ----------
 const topics=[
@@ -26,12 +31,16 @@ const topics=[
   ['Model merging','Three task vectors combine into one merged model, as studied in LexiMind.'],
   ['Le Mans hypercar','An illustrative Le Mans prototype, after SartheAtlas.'],
   ['Event map','Events pinned on a map, after PlayAxis.'],
-  ['Usage dashboard','Allowance gauges over token history, after Pulse.']
+  ['Usage dashboard','Allowance gauges over token history, after Pulse.'],
+  ['Trefoil knot','A single continuous curve wound around a torus.'],
+  ['Möbius strip','A ribbon with a half twist and a single continuous surface.'],
+  ['Orbital paths','Inclined orbits around a rotating wireframe globe.'],
+  ['Mountain contours','A layered landscape inspired by the mountain overlook.']
 ];
 const FRAME=5;                       // every particle sits on the frame itself
-const NAMES={rl:0,sft:1,rope:2,optim:3,mtl:4,frame:5,lora:6,kv:7,attention:8,merge:9,hypercar:10,map:11,gauges:12};
+const NAMES={rl:0,sft:1,rope:2,optim:3,mtl:4,frame:5,lora:6,kv:7,attention:8,merge:9,hypercar:10,map:11,gauges:12,knot:13,mobius:14,globe:15,ridge:16};
 const defaultSequence=[FRAME,0,1,2,3,4];
-let sequence=defaultSequence;
+let sequence=sceneList(plates[0]);
 const count=36000,hold=3.6,frameHold=2.2,morphDuration=1.7,tau=Math.PI*2;
 const route=[[0,0],[1,0],[2,0],[2,1],[3,1],[4,1],[4,2],[4,3],[3,3],[2,3],[2,4],[2,5],[3,5],[4,5],[5,5]];
 const walls=[[1,1],[1,2],[1,4],[2,2],[3,0],[3,2],[3,4],[4,4]];
@@ -74,6 +83,41 @@ function makeShape(kind){
       if(u<.36){x=-2.1+v*1.65;y=gaussian()*.065;z=gaussian()*.065;a=.4+w*.28;}
       else if(u<.83){const t=v,e=t*t*(3-2*t);x=-.45+t*2.25;y=headY*e+gaussian()*.045;z=(branch-1)*.24*e+gaussian()*.045;a=.35+w*.3;}
       else{const shared=i%2===0;x=(shared?[-1.85,-1.15,-.45][branch]:1.8)+gaussian()*.12;y=(shared?0:headY)+gaussian()*.12;z=(shared?0:(branch-1)*.24)+gaussian()*.12;a=.6+w*.3;}
+    }else if(kind===NAMES.knot){
+      // Wind fine strands around a (2,3) torus knot. Interleave strands so
+      // the smaller draw budget on phones still covers the entire curve.
+      const t=tau*((Math.floor(i/40)*7)%(count/40)+u*.24)/(count/40), strand=tau*(i%40)/40;
+      const radius=.32+(w<.13?gaussian()*.11:0);
+      const r=1.06+.52*Math.cos(3*t)+radius*Math.cos(strand+4*t);
+      x=r*Math.sin(2*t);y=r*Math.cos(2*t);
+      z=.68*Math.sin(3*t)+radius*Math.sin(strand+4*t);
+      a=w<.13?.32:.68+.3*Math.cos(strand);
+    }else if(kind===NAMES.mobius){
+      // Join opposite edges after a half turn, tracing both boundary and surface.
+      const t=tau*v,b=(i%48)/47-.5,r=1.21+b*1.32*Math.cos(t/2);
+      x=r*Math.cos(t);z=r*Math.sin(t);y=1.48*b*Math.sin(t/2)+.32*x;
+      a=Math.abs(b)>.46?.98:.28+.42*w;
+    }else if(kind===NAMES.globe){
+      const t=tau*v;
+      if(u<.72){
+        const lat=Math.asin(2*w-1),parallel=i%2===0;
+        const phi=parallel?Math.round(lat*10)/10:lat;
+        const lon=parallel?t:Math.round(t*8)/8;
+        x=1.17*Math.cos(phi)*Math.cos(lon);z=1.17*Math.cos(phi)*Math.sin(lon);
+        y=1.17*Math.sin(phi);a=.27+.4*w;
+      }else{
+        const ring=i%3,angle=ring*1.04+.22,r=1.69+.12*ring;
+        const phase=u>.98?ring*2.45+gaussian()*.024:t;
+        x=r*Math.cos(phase);y=r*Math.sin(phase)*Math.sin(angle);
+        z=r*Math.sin(phase)*Math.cos(angle);a=u>.98?1:.62;
+      }
+    }else if(kind===NAMES.ridge){
+      // Stacked cross sections, with successively finer detail along each crest.
+      const row=(i%72)/71;
+      x=(v-.5)*4;y=-.85+row*1.35;z=0;
+      y+=.43*Math.sin(x*3+row*8)+.16*Math.cos(x*7-row*11)
+        +.07*Math.sin(x*18+row*16)+.023*Math.cos(x*49-row*30);
+      a=.38+.42*w;
     }else if(kind===FRAME){
       // The frame: x stores a perimeter position, y an offset along the edge normal.
       const edge=u<.84;x=v;y=edge?gaussian()*.006:-Math.abs(gaussian())*.045;z=0;a=edge?.7+w*.3:.16+w*.14;
@@ -187,14 +231,15 @@ function extraPoint(kind,i,u,v,w){
   }
   return[x,y,z,a];
 }
-const shapes=Array.from({length:13},(_,k)=>makeShape(k));
+const shapes=Array.from({length:topics.length},(_,k)=>makeShape(k));
 
 // ---------- State ----------
 const clock=()=>performance.now()/1000;
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 const easeInOut=x=>{x=Math.max(0,Math.min(1,x));return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;};
-let topic=reduced.matches?0:FRAME,seqIndex=sequence.indexOf(topic),activePlate=0,hoverScene=null;
-let from=shapes[topic],to=shapes[topic],fromKind=topic,fromFlat=topic===FRAME?1:0;
+let topic=sequence[0],seqIndex=sequence.indexOf(topic),activePlate=0,hoverScene=null;
+const isFlat=kind=>kind===FRAME||kind===NAMES.ridge?1:0;
+let from=shapes[topic],to=shapes[topic],fromKind=topic,fromFlat=isFlat(topic);
 let elapsed=0,morph=1,time=0,sceneTime=0,paused=false;
 const t0=clock();
 let drawStart=reduced.matches?-100:t0+.15;
@@ -220,6 +265,15 @@ function animated(data,k,kind,t){
   else if(kind===2&&data[k+3]>.85){const pair=Math.round(y/1.28)+1,angle=t*.55*Math.pow(.3,pair),c=Math.cos(angle),s=Math.sin(angle);const nx=c*x-s*z;z=s*x+c*z;x=nx;}
   else if(kind===4){x+=Math.sin(t*1.2+phase*20)*.013;y+=Math.cos(t+phase*17)*.013;}
   else if(kind>FRAME){
+    if(kind===NAMES.ridge)return [x*frameHalfU[0]*.49,y+.08*Math.sin(x*3+t*.35),0,alpha];
+    if(kind===NAMES.globe||kind===NAMES.mobius){
+      const g=t*.18,c=Math.cos(g),sn=Math.sin(g);
+      return [c*x-sn*z,y,sn*x+c*z,alpha];
+    }
+    if(kind===NAMES.knot){
+      const angle=t*.11,c=Math.cos(angle),sn=Math.sin(angle);
+      return [c*x-sn*y,sn*x+c*y,z,alpha];
+    }
     if(kind===7&&x>-2.2+((sceneTime*.9)%4.8))alpha=0;
     if(kind===10){const g=t*.22,c=Math.cos(g),sn=Math.sin(g);const nx=c*x-sn*z;z=sn*x+c*z;x=nx;}
     alpha*=.78+.22*Math.sin(t*1.6+phase*tau);
@@ -240,12 +294,12 @@ function capture(){
   }
   return result;
 }
-function currentFlat(){return fromFlat+((topic===FRAME?1:0)-fromFlat)*smooth(morph);}
+function currentFlat(){return fromFlat+(isFlat(topic)-fromFlat)*smooth(morph);}
 function select(next){
   if(next===topic)return;
   const flat=currentFlat();
   from=capture();fromKind=-1;fromFlat=flat;topic=next;to=shapes[topic];
-  morph=reduced.matches?1:0;elapsed=0;sceneTime=0;
+  morph=reduced.matches||paused?1:0;elapsed=0;sceneTime=0;
   updateCaption();upload();
 }
 function updateCaption(){
@@ -282,6 +336,18 @@ vec4 animate(vec4 p,float kind){
   }
   else if(kind>1.5&&kind<2.5&&p.w>.85){float pair=floor(p.y/1.28+.5)+1.;float angle=uTime*.55*pow(.3,pair);p.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xz;}
   else if(kind>3.5&&kind<4.5){p.xy+=vec2(sin(uTime*1.2+aMeta.z*20.),cos(uTime+aMeta.z*17.))*.013;}
+  else if(kind==${NAMES.ridge}.0){
+    p.y+=.08*sin(p.x*3.+uTime*.35);
+    p.x*=uFrameHalf.x*.49;
+  }
+  else if(kind==${NAMES.globe}.0||kind==${NAMES.mobius}.0){
+    float g=uTime*.18;
+    p.xz=mat2(cos(g),sin(g),-sin(g),cos(g))*p.xz;
+  }
+  else if(kind==${NAMES.knot}.0){
+    float g=uTime*.11;
+    p.xy=mat2(cos(g),sin(g),-sin(g),cos(g))*p.xy;
+  }
   else if(kind>5.5){
     if(kind>6.5&&kind<7.5)p.w*=step(p.x,-2.2+mod(uSceneTime*.9,4.8));
     if(kind>9.5&&kind<10.5){float g=uTime*.22;p.xz=mat2(cos(g),sin(g),-sin(g),cos(g))*p.xz;}
@@ -322,7 +388,7 @@ const blurFragment=`precision mediump float;varying vec2 vUv;uniform sampler2D u
 void main(){vec4 c=texture2D(uTex,vUv)*.2270270;
 c+=texture2D(uTex,vUv+uDir*1.3846154)*.3162162;c+=texture2D(uTex,vUv-uDir*1.3846154)*.3162162;
 c+=texture2D(uTex,vUv+uDir*3.2307692)*.0702703;c+=texture2D(uTex,vUv-uDir*3.2307692)*.0702703;gl_FragColor=c;}`;
-// Composite: black ground, particles with a slight split while moving, bloom, the hairline frame, grain.
+// Composite: champagne and ice in the particles, rose light spilling from the frame.
 const compositeFragment=`precision highp float;varying vec2 vUv;
 uniform sampler2D uScene,uBloom;uniform vec2 uRes,uFrameC,uFrameH;
 uniform float uDraw,uMotion,uGrainTime;
@@ -341,20 +407,23 @@ void main(){
   float d=sdBox(p,uFrameH);float line=abs(d);
   float P=4.*(uFrameH.x+uFrameH.y);float s=perimeter(p,uFrameH);
   vec2 c=vUv-.5;
-  float ca=(.0012+.004*dot(c,c))*(1.+uMotion*3.);vec2 off=c*ca;
+  float ca=.003*uMotion;vec2 off=c*ca;
   vec3 scene=vec3(texture2D(uScene,vUv+off).r,texture2D(uScene,vUv).g,texture2D(uScene,vUv-off).b);
   vec3 bloom=texture2D(uBloom,vUv).rgb*.75;
   float drawn=uDraw>.999?1.:1.-step(uDraw,s);
   float tip=(uDraw-s)*P;
   float spark=exp(-(tip*tip+line*line)/260.)*(1.-step(.999,uDraw))*step(.0001,uDraw);
   float frame=(drawn*((1.-smoothstep(.5,1.4,line))*.95+exp(-line/4.)*.22+exp(-line/30.)*.05)+spark*1.6)*(1.+uMotion*.5);
-  vec3 col=vec3(.03)+scene+bloom+vec3(frame);
-  col=1.-exp(-col*1.3);
-  col=vec3(dot(col,vec3(.299,.587,.114)));
-  col=mix(col,col*col*(3.-2.*col),.35);
-  float vig=smoothstep(1.3,.2,length(c*vec2(uRes.x/uRes.y,1.)));
-  col*=mix(1.,vig,.5);
-  col+=(hash(gl_FragCoord.xy+fract(uGrainTime)*731.)-.5)*.075;
+  vec2 local=p/max(uFrameH,vec2(1.));
+  float frost=smoothstep(-.65,.65,local.y-.55*local.x);
+  vec3 light=mix(vec3(1.,.62,.26),vec3(.35,.72,1.),frost);
+  vec3 rim=mix(vec3(1.,.48,.52),vec3(1.,.82,.54),frost);
+  float spill=exp(-line/64.)*drawn;
+  vec3 col=vec3(.018,.018,.024)+vec3(.064,.051,.057)*(1.-smoothstep(-40.,2.,d));
+  col+=rim*(frame*2.+spill*.11);
+  col+=light*(scene*1.65+bloom*1.05);
+  col=1.-exp(-col);
+  col+=(hash(gl_FragCoord.xy+fract(uGrainTime)*731.)-.5)*.052;
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -376,7 +445,26 @@ function target(w,h,old){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Framebuffer incomplete');
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{t,f,w,h};
 }
+// Project the same strands once for browsers without WebGL.
+function fallbackKnot(){
+  const still=document.createElement('canvas');
+  still.width=still.height=800;
+  const ctx=still.getContext('2d');
+  if(!ctx)return;
+  const gradient=ctx.createLinearGradient(300,160,500,640);
+  gradient.addColorStop(0,'#9fd4f2');
+  gradient.addColorStop(.5,'#f5f2eb');
+  gradient.addColorStop(1,'#cfae6e');
+  ctx.fillStyle=gradient;
+  const points=shapes[NAMES.knot];
+  for(let i=0;i<points.length;i+=4){
+    ctx.globalAlpha=points[i+3]*.78;
+    ctx.fillRect(400+points[i]*195,400-(points[i+1]*.88+points[i+2]*.48)*195,2,2);
+  }
+  fallback.append(still);
+}
 function useFallback(error){
+  if(fallback&&plates[0].classList.contains('fl-hero')&&!fallback.firstChild)fallbackKnot();
   if(error)console.warn('Mono frame: using the CSS frame.',error);
   if(gl){gl.getExtension('WEBGL_lose_context')?.loseContext();gl=null;}
   const replacement=canvas.cloneNode();canvas.replaceWith(replacement);canvas=replacement;html.classList.add('no-gl');
@@ -409,8 +497,8 @@ function bindQuad(){
 }
 
 // ---------- Layout: each plate sets the frame (cx cy width height presence, as viewport fractions) ----------
-function presetFor(plate,i){
-  const raw=narrow.matches?(plate.dataset.frameMobile||(i===0?plate.dataset.frame:'0.5 0.52 0.94 0.76 0.22'))
+function presetFor(plate){
+  const raw=narrow.matches?'0.5 0.52 0.96 0.76 0.12'
     :medium.matches&&plate.dataset.frameMedium?plate.dataset.frameMedium:plate.dataset.frame;
   return (raw||'0.5 0.52 0.94 0.76 0.22').split(/\s+/).map(Number);
 }
@@ -421,6 +509,7 @@ function wrap(el,pad,presence){
   return[(r.left+r.width/2)/W,(r.top+r.height/2)/H,(r.width+2*pad)/W,(r.height+2*pad)/H,presence];
 }
 function presetAt(i){
+  if(i===0&&narrow.matches)return wrap(mobileWindow,0,1);
   const plate=plates[i],sel=plate.dataset.frameTarget;
   const el=sel&&plate.querySelector(sel);
   return el?wrap(el,+(plate.dataset.framePad||24),+(plate.dataset.framePresence||0)):presets[i];
@@ -437,7 +526,7 @@ function activeIndex(){
 function setPlate(i){
   activePlate=i;sequence=sceneList(plates[i]);
   seqIndex=sequence.indexOf(topic);
-  if(hoverScene||topic===FRAME||seqIndex>=0)return;
+  if(hoverScene||seqIndex>=0)return;
   seqIndex=0;select(sequence[0]);
 }
 function targetFrame(){
@@ -457,11 +546,17 @@ function targetPixels(){const f=targetFrame();return[f[0]*W,f[1]*H,f[2]*W/2,f[3]
 let raf=0,last=0;
 function render(now){
   const [fx,fy,hw,hh,presence]=cur;
+  const hideCaption=presence<.15||!gl;
+  if(caption&&caption.hidden!==hideCaption)caption.hidden=hideCaption;
   if(!gl){
-    if(fallback){fallback.style.left=(fx-hw)+'px';fallback.style.top=(fy-hh)+'px';fallback.style.width=(hw*2)+'px';fallback.style.height=(hh*2)+'px';}
+    if(fallback){
+      fallback.classList.toggle('show-knot',activePlate===0);
+      fallback.style.left=(fx-hw)+'px';fallback.style.top=(fy-hh)+'px';
+      fallback.style.width=(hw*2)+'px';fallback.style.height=(hh*2)+'px';
+    }
     return;
   }
-  const pixels=Math.max(8,Math.min(hw/2.2,hh/1.85));
+  const pixels=Math.max(8,Math.min(hw/2.2,hh/2.05));
   frameHalfU=[hw/pixels,hh/pixels];
   const draw=drawLevel(now);
   const cw=canvas.width,ch=canvas.height;
@@ -473,7 +568,7 @@ function render(now){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   gl.uniform1f(pu.uTime,time);gl.uniform1f(pu.uSceneTime,sceneTime);gl.uniform1f(pu.uMorph,morph);gl.uniform1f(pu.uRatio,ratio);
   gl.uniform1f(pu.uFromKind,fromKind);gl.uniform1f(pu.uToKind,topic);gl.uniform1f(pu.uPresence,presence*.92);
-  gl.uniform1f(pu.uFromFlat,fromFlat);gl.uniform1f(pu.uToFlat,topic===FRAME?1:0);
+  gl.uniform1f(pu.uFromFlat,fromFlat);gl.uniform1f(pu.uToFlat,isFlat(topic));
   gl.uniform1f(pu.uOutside,.1);gl.uniform1f(pu.uDraw,draw);
   gl.uniform1f(pu.uPointerGlow,pointerGlow*.45);gl.uniform1f(pu.uAspect,W/H);
   gl.uniform2f(pu.uTilt,tiltX,tiltY);
@@ -501,13 +596,13 @@ function render(now){
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.activeTexture(gl.TEXTURE0);
 }
-function animatingScene(){return !paused&&!reduced.matches&&!document.hidden;}
+function animatingScene(){return !!gl&&!paused&&!reduced.matches&&!document.hidden;}
 function tick(){
   raf=0;const now=clock();const dt=Math.min(now-last,.1);last=now;
   if(animatingScene()){
     time+=dt;sceneTime+=dt;
     if(morph<1)morph=Math.min(1,morph+dt/morphDuration);
-    else{elapsed+=dt;if(elapsed>=(topic===FRAME?frameHold:hold)){
+    else{elapsed+=dt;if(elapsed>=(topic===FRAME?frameHold:topic>=NAMES.knot?7:hold)){
       if(hoverScene)elapsed=0;
       else if(sequence.length>1||sequence[0]!==topic){seqIndex=(seqIndex+1)%sequence.length;select(sequence[seqIndex]);}
       else elapsed=0;
