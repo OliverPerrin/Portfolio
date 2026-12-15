@@ -82,6 +82,21 @@ html:has(.frame-page) { background: #050506; }
 .fl-product .fl-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 26px; }
 .fl-product .fl-lead { display: grid; grid-template-columns: 1fr 1.25fr; gap: 7vw; margin-bottom: 8px; }
 .fl-product .fl-lead > p:first-child { font-size: 1.3rem; line-height: 1.5; color: var(--paper); }
+/* Linked previews, with the landing page spanning both detail views. */
+.liminal-previews { display: grid; grid-template-columns: 2.15fr 1fr; gap: 16px 24px; margin: 28px auto 0; max-width: 1200px; }
+.liminal-shot { display: flex; flex-direction: column; min-width: 0; }
+.liminal-previews .liminal-shot:first-child { grid-row: span 2; }
+.liminal-shot img { width: 100%; height: auto; flex: 1; object-fit: contain; background: #000; border: 1px solid var(--rule); transition: border-color .25s; }
+.liminal-shot span { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; font: .8rem/1.5 var(--mono); color: var(--body); }
+.liminal-shot span::after { content: "↗"; color: var(--accent); font-size: 1rem; }
+.liminal-shot:is(:hover, :focus-visible) img { border-color: var(--accent); }
+.liminal-shot:is(:hover, :focus-visible) span { color: var(--paper); }
+.pj-article .liminal-shot { margin-top: 24px; max-width: 28rem; }
+@media (max-width: 720px) {
+    .liminal-previews { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+    .liminal-previews .liminal-shot:first-child { grid-area: 1 / 1 / 2 / 3; }
+    .liminal-shot span { font-size: .72rem; }
+}
 .fl-product .visual-showcase { margin-top: 34px; border: 1px solid var(--rule); padding: 0 28px 24px; background: rgba(7,7,7,.55); }
 .fl-product .visual-selector { border-bottom-color: var(--rule); }
 .fl-product .visual-selector button { font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; }

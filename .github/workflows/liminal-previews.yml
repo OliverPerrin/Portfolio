@@ -1,0 +1,44 @@
+name: Refresh LiminalML previews
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/liminal-previews.cjs', '.github/workflows/liminal-previews.yml']
+
+permissions:
+  contents: write
+concurrency: liminal-previews
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install capture tools outside the published site
+        run: |
+          npm install --prefix "$RUNNER_TEMP/capture" --ignore-scripts --no-audit --no-fund playwright@1.66.0 pngjs@7.0.0
+          "$RUNNER_TEMP/capture/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+      - name: Capture public pages
+        id: capture
+        continue-on-error: true
+        run: NODE_PATH="$RUNNER_TEMP/capture/node_modules" node scripts/liminal-previews.cjs
+      - name: Publish changed screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- assets/liminalml/{landing,rlhf,rope}.png
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh LiminalML screenshots'
+          gh auth setup-git
+          git push origin HEAD:main
+      - name: Report any failed captures
+        if: steps.capture.outcome == 'failure'
+        run: exit 1

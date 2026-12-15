@@ -31,3 +31,9 @@ The site is built with vanilla HTML, CSS, and JavaScript. The homepage lazily lo
 - [LinkedIn](https://www.linkedin.com/in/oliverperrin)
 - [GitHub](https://github.com/OliverPerrin)
 - [Email](mailto:oliver.t.perrin@gmail.com)
+
+## LiminalML previews
+
+The homepage links to the public LiminalML landing page, the RLHF article and the RoPE figure. Projects reuses the landing screenshot. LiminalML restricts iframe embedding, so visitors see local images and open the live pages by following the links.
+
+The **Refresh LiminalML previews** GitHub Actions workflow runs daily at 09:23 UTC and can also be run manually from Actions. It captures signed-out pages with Chromium, checks for incomplete renders and commits changed PNGs to main for Netlify. Failed captures keep their previous images and flag the run for review. If a destination moves, update the paths in `scripts/liminal-previews.cjs` and the matching links in the HTML.
