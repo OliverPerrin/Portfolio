@@ -32,13 +32,10 @@ const topics=[
   ['Le Mans hypercar','An illustrative Le Mans prototype, after SartheAtlas.'],
   ['Event map','Events pinned on a map, after PlayAxis.'],
   ['Usage dashboard','Allowance gauges over token history, after Pulse.'],
-  ['Trefoil knot','A single continuous curve wound around a torus.'],
-  ['Möbius strip','A ribbon with a half twist and a single continuous surface.'],
-  ['Orbital paths','Inclined orbits around a rotating wireframe globe.'],
   ['Mountain contours','A layered landscape inspired by the mountain overlook.']
 ];
 const FRAME=5;                       // every particle sits on the frame itself
-const NAMES={rl:0,sft:1,rope:2,optim:3,mtl:4,frame:5,lora:6,kv:7,attention:8,merge:9,hypercar:10,map:11,gauges:12,knot:13,mobius:14,globe:15,ridge:16};
+const NAMES={rl:0,sft:1,rope:2,optim:3,mtl:4,frame:5,lora:6,kv:7,attention:8,merge:9,hypercar:10,map:11,gauges:12,ridge:13};
 const defaultSequence=[FRAME,0,1,2,3,4];
 let sequence=sceneList(plates[0]);
 const count=36000,hold=3.6,frameHold=2.2,morphDuration=1.7,tau=Math.PI*2;
@@ -83,34 +80,6 @@ function makeShape(kind){
       if(u<.36){x=-2.1+v*1.65;y=gaussian()*.065;z=gaussian()*.065;a=.4+w*.28;}
       else if(u<.83){const t=v,e=t*t*(3-2*t);x=-.45+t*2.25;y=headY*e+gaussian()*.045;z=(branch-1)*.24*e+gaussian()*.045;a=.35+w*.3;}
       else{const shared=i%2===0;x=(shared?[-1.85,-1.15,-.45][branch]:1.8)+gaussian()*.12;y=(shared?0:headY)+gaussian()*.12;z=(shared?0:(branch-1)*.24)+gaussian()*.12;a=.6+w*.3;}
-    }else if(kind===NAMES.knot){
-      // Wind fine strands around a (2,3) torus knot. Interleave strands so
-      // the smaller draw budget on phones still covers the entire curve.
-      const t=tau*((Math.floor(i/40)*7)%(count/40)+u*.24)/(count/40), strand=tau*(i%40)/40;
-      const radius=.32+(w<.13?gaussian()*.11:0);
-      const r=1.06+.52*Math.cos(3*t)+radius*Math.cos(strand+4*t);
-      x=r*Math.sin(2*t);y=r*Math.cos(2*t);
-      z=.68*Math.sin(3*t)+radius*Math.sin(strand+4*t);
-      a=w<.13?.32:.68+.3*Math.cos(strand);
-    }else if(kind===NAMES.mobius){
-      // Join opposite edges after a half turn, tracing both boundary and surface.
-      const t=tau*v,b=(i%48)/47-.5,r=1.21+b*1.32*Math.cos(t/2);
-      x=r*Math.cos(t);z=r*Math.sin(t);y=1.48*b*Math.sin(t/2)+.32*x;
-      a=Math.abs(b)>.46?.98:.28+.42*w;
-    }else if(kind===NAMES.globe){
-      const t=tau*v;
-      if(u<.72){
-        const lat=Math.asin(2*w-1),parallel=i%2===0;
-        const phi=parallel?Math.round(lat*10)/10:lat;
-        const lon=parallel?t:Math.round(t*8)/8;
-        x=1.17*Math.cos(phi)*Math.cos(lon);z=1.17*Math.cos(phi)*Math.sin(lon);
-        y=1.17*Math.sin(phi);a=.27+.4*w;
-      }else{
-        const ring=i%3,angle=ring*1.04+.22,r=1.69+.12*ring;
-        const phase=u>.98?ring*2.45+gaussian()*.024:t;
-        x=r*Math.cos(phase);y=r*Math.sin(phase)*Math.sin(angle);
-        z=r*Math.sin(phase)*Math.cos(angle);a=u>.98?1:.62;
-      }
     }else if(kind===NAMES.ridge){
       // Stacked cross sections, with successively finer detail along each crest.
       const row=(i%72)/71;
@@ -266,14 +235,6 @@ function animated(data,k,kind,t){
   else if(kind===4){x+=Math.sin(t*1.2+phase*20)*.013;y+=Math.cos(t+phase*17)*.013;}
   else if(kind>FRAME){
     if(kind===NAMES.ridge)return [x*frameHalfU[0]*.49,y+.08*Math.sin(x*3+t*.35),0,alpha];
-    if(kind===NAMES.globe||kind===NAMES.mobius){
-      const g=t*.18,c=Math.cos(g),sn=Math.sin(g);
-      return [c*x-sn*z,y,sn*x+c*z,alpha];
-    }
-    if(kind===NAMES.knot){
-      const angle=t*.11,c=Math.cos(angle),sn=Math.sin(angle);
-      return [c*x-sn*y,sn*x+c*y,z,alpha];
-    }
     if(kind===7&&x>-2.2+((sceneTime*.9)%4.8))alpha=0;
     if(kind===10){const g=t*.22,c=Math.cos(g),sn=Math.sin(g);const nx=c*x-sn*z;z=sn*x+c*z;x=nx;}
     alpha*=.78+.22*Math.sin(t*1.6+phase*tau);
@@ -339,14 +300,6 @@ vec4 animate(vec4 p,float kind){
   else if(kind==${NAMES.ridge}.0){
     p.y+=.08*sin(p.x*3.+uTime*.35);
     p.x*=uFrameHalf.x*.49;
-  }
-  else if(kind==${NAMES.globe}.0||kind==${NAMES.mobius}.0){
-    float g=uTime*.18;
-    p.xz=mat2(cos(g),sin(g),-sin(g),cos(g))*p.xz;
-  }
-  else if(kind==${NAMES.knot}.0){
-    float g=uTime*.11;
-    p.xy=mat2(cos(g),sin(g),-sin(g),cos(g))*p.xy;
   }
   else if(kind>5.5){
     if(kind>6.5&&kind<7.5)p.w*=step(p.x,-2.2+mod(uSceneTime*.9,4.8));
@@ -445,8 +398,8 @@ function target(w,h,old){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Framebuffer incomplete');
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{t,f,w,h};
 }
-// Project the same strands once for browsers without WebGL.
-function fallbackKnot(){
+// Project the mountain contours once for browsers without WebGL.
+function fallbackRidge(){
   const still=document.createElement('canvas');
   still.width=still.height=800;
   const ctx=still.getContext('2d');
@@ -456,15 +409,15 @@ function fallbackKnot(){
   gradient.addColorStop(.5,'#f5f2eb');
   gradient.addColorStop(1,'#cfae6e');
   ctx.fillStyle=gradient;
-  const points=shapes[NAMES.knot];
+  const points=shapes[NAMES.ridge];
   for(let i=0;i<points.length;i+=4){
     ctx.globalAlpha=points[i+3]*.78;
-    ctx.fillRect(400+points[i]*195,400-(points[i+1]*.88+points[i+2]*.48)*195,2,2);
+    ctx.fillRect(400+points[i]*195,400-points[i+1]*195,2,2);
   }
   fallback.append(still);
 }
 function useFallback(error){
-  if(fallback&&plates[0].classList.contains('fl-hero')&&!fallback.firstChild)fallbackKnot();
+  if(fallback&&plates[0].classList.contains('fl-hero')&&!fallback.firstChild)fallbackRidge();
   if(error)console.warn('Mono frame: using the CSS frame.',error);
   if(gl){gl.getExtension('WEBGL_lose_context')?.loseContext();gl=null;}
   const replacement=canvas.cloneNode();canvas.replaceWith(replacement);canvas=replacement;html.classList.add('no-gl');
@@ -550,7 +503,7 @@ function render(now){
   if(caption&&caption.hidden!==hideCaption)caption.hidden=hideCaption;
   if(!gl){
     if(fallback){
-      fallback.classList.toggle('show-knot',activePlate===0);
+      fallback.classList.toggle('show-ridge',activePlate===0);
       fallback.style.left=(fx-hw)+'px';fallback.style.top=(fy-hh)+'px';
       fallback.style.width=(hw*2)+'px';fallback.style.height=(hh*2)+'px';
     }
@@ -602,7 +555,7 @@ function tick(){
   if(animatingScene()){
     time+=dt;sceneTime+=dt;
     if(morph<1)morph=Math.min(1,morph+dt/morphDuration);
-    else{elapsed+=dt;if(elapsed>=(topic===FRAME?frameHold:topic>=NAMES.knot?7:hold)){
+    else{elapsed+=dt;if(elapsed>=(topic===FRAME?frameHold:topic===NAMES.ridge?7:hold)){
       if(hoverScene)elapsed=0;
       else if(sequence.length>1||sequence[0]!==topic){seqIndex=(seqIndex+1)%sequence.length;select(sequence[seqIndex]);}
       else elapsed=0;
