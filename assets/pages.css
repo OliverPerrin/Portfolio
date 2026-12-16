@@ -101,7 +101,7 @@ html:not(.has-js) .ab-photo img { filter: grayscale(1) contrast(1.15); }
 :is(.pj-card, .pj-row):is(:hover, :focus-within) { background: var(--paper); color: var(--ink); }
 :is(.pj-card, .pj-row):is(:hover, :focus-within) :is(h3, .fl-link, .pg-tags span) { color: var(--ink); border-color: var(--ink); }
 :is(.pj-card, .pj-row):is(:hover, :focus-within) :is(p, .fl-note, .pj-frame-no) { color: #444; }
-.pj-exhibit { max-width: 38rem; border: 1px solid var(--rule); padding: 34px 36px; }
+.pj-exhibit { margin-top: 24px; max-width: 38rem; border: 1px solid var(--rule); padding: 34px 36px; }
 .pj-exhibit h3 { font-size: 1.6rem; font-weight: 500; letter-spacing: -.035em; }
 .pj-ledger { border-top: 1px solid var(--rule); max-width: 88vw; }
 .pj-legacy .pj-head, .pj-legacy .pj-ledger { max-width: 70vw; }
@@ -146,15 +146,18 @@ html:not(.has-js) .ab-photo img { filter: grayscale(1) contrast(1.15); }
     .fl-mobile-window { margin-top: 5svh; }
     .pg-sub { max-width: none; margin-top: 24px; }
     .ab-sheet, .ab-diptych, .ab-certs, .ex-role { grid-template-columns: 1fr; gap: 40px; }
-    .ab-photo { max-width: 260px; }
+    .ab-photo { width: min(100%, 260px); justify-self: center; }
+    .ab-reach { text-align: center; }
+    .ex-role { align-content: center; gap: 56px; }
+    .ex-date, .ex-role--flip .ex-date { order: 0; justify-self: center; text-align: center; }
+    .ex-date span:first-child::after, .ex-role--flip .ex-date span:first-child::after { margin-inline: auto; }
+    .pj-exhibit { padding: 24px 18px; }
     .ab-ticker { grid-template-columns: 1fr; gap: 8px; }
     .ab-slate { grid-template-columns: 1fr 1fr; }
     .ab-slate > .ab-slate-wide:nth-child(2) { grid-column: span 2; }
     .ab-certs { padding-right: 0; }
     .ab-certs-head { position: static; }
     .ex-scrubber { display: none; }
-    .ex-role--flip .ex-date { order: 0; justify-self: start; text-align: left; }
-    .ex-role--flip .ex-date span:first-child::after { margin-left: 0; }
     .pj-col { width: 100%; }
     .pj-tools .pj-head, .pj-stack, .pj-legacy .pj-head, .pj-legacy .pj-ledger, .ct-board { max-width: none; }
     .pj-stack .pj-card { grid-template-columns: 1fr; gap: 10px; }

@@ -225,7 +225,7 @@ let elapsed=0,morph=1,time=0,sceneTime=0,paused=false;
 const t0=clock();
 let drawStart=reduced.matches?-100:t0+.15;
 let W=1,H=1,ratio=1,anchors=[],presets=[];
-const cur=[0,0,0,0,1],vel=[0,0,0,0,0];
+const cur=[0,0,0,0,1,0,1],vel=cur.map(()=>0);
 let tiltX=0,tiltY=0,tiltTX=0,tiltTY=0,pointerX=-9,pointerY=-9,pointerGlow=0,pointerOn=false;
 let frameHalfU=[2,1.5];
 
@@ -356,7 +356,7 @@ c+=texture2D(uTex,vUv+uDir*3.2307692)*.0702703;c+=texture2D(uTex,vUv-uDir*3.2307
 // Composite: champagne and ice in the particles, rose light spilling from the frame.
 const compositeFragment=`precision highp float;varying vec2 vUv;
 uniform sampler2D uScene,uBloom;uniform vec2 uRes,uFrameC,uFrameH;
-uniform float uDraw,uMotion,uGrainTime;
+uniform float uDraw,uMotion,uGrainTime,uFit,uSceneLight;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float sdBox(vec2 p,vec2 b){vec2 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 float perimeter(vec2 p,vec2 h){
@@ -385,8 +385,11 @@ void main(){
   vec3 rim=mix(vec3(1.,.48,.52),vec3(1.,.82,.54),frost);
   float spill=exp(-line/64.)*drawn;
   vec3 col=vec3(.018,.018,.024)+vec3(.064,.051,.057)*(1.-smoothstep(-40.,2.,d));
-  col+=rim*(frame*2.+spill*.11);
-  col+=light*(scene*1.65+bloom*1.05);
+  // Soften horizontal edges while they sweep over copy, keeping the sides lit.
+  float across=smoothstep(0.,24.,uFrameH.x-abs(p.x));
+  float strength=mix(1.,.065+.935*smoothstep(.83,1.,uFit),across);
+  col+=rim*(frame*2.+spill*.11)*strength;
+  col+=light*(scene*1.65+bloom*1.05)*uSceneLight;
   col=1.-exp(-col);
   col+=(hash(gl_FragCoord.xy+fract(uGrainTime)*731.)-.5)*.052;
   gl_FragColor=vec4(col,1.);
@@ -449,7 +452,7 @@ function initGL(){
     fromBuffer=make(from);toBuffer=make(to);metaBuffer=make(meta);quadBuffer=make(new Float32Array([-1,-1,3,-1,-1,3]));
     pu=locations(pProgram,['uTime','uSceneTime','uMorph','uRatio','uFromKind','uToKind','uPresence','uFromFlat','uToFlat','uOutside','uDraw','uPointerGlow','uAspect','uTilt','uCenter','uScale','uFrameHalf','uFrameC','uFrameH','uPointer']);
     bu=locations(bProgram,['uTex','uDir']);
-    cu=locations(cProgram,['uScene','uBloom','uRes','uFrameC','uFrameH','uDraw','uMotion','uGrainTime']);
+    cu=locations(cProgram,['uScene','uBloom','uRes','uFrameC','uFrameH','uDraw','uMotion','uGrainTime','uFit','uSceneLight']);
   }catch(error){useFallback(error);}
 }
 function upload(){
@@ -467,8 +470,12 @@ function bindQuad(){
 
 // ---------- Layout: each plate sets the frame (cx cy width height presence, as viewport fractions) ----------
 function presetFor(plate){
-  const raw=narrow.matches?'0.5 0.52 0.96 0.76 0.12'
-    :medium.matches&&plate.dataset.frameMedium?plate.dataset.frameMedium:plate.dataset.frame;
+  if(narrow.matches){
+    const margin=Math.min(20,Math.max(10,W*.032));
+    const height=Math.max(.48,Math.min(.82,1-144/H));
+    return [.5,.5,1-2*margin/W,height,plate.classList.contains('fl-product')?0:.08,0,0];
+  }
+  const raw=medium.matches&&plate.dataset.frameMedium?plate.dataset.frameMedium:plate.dataset.frame;
   return (raw||'0.5 0.52 0.94 0.76 0.22').split(/\s+/).map(Number);
 }
 function measure(){anchors=plates.map(p=>p.getBoundingClientRect().top+scrollY);presets=plates.map(presetFor);}
@@ -477,11 +484,35 @@ function wrap(el,pad,presence){
   const r=el.getBoundingClientRect();
   return[(r.left+r.width/2)/W,(r.top+r.height/2)/H,(r.width+2*pad)/W,(r.height+2*pad)/H,presence];
 }
+// Release the frame gradually when a moving target leaves the visible area.
+// On phones, keep an even gutter and reserve space for the fixed controls.
+function fitTarget(el,pad,presence,base,portrait=false){
+  const box=wrap(el,pad,presence);
+  const mobile=narrow.matches;
+  const margin=mobile?Math.min(64/H,.16):.035;
+  const edge=Math.min(box[1],1-box[1])-box[3]/2;
+  const weight=mobile?smooth((edge+.09)/(margin+.09)):smooth((edge+.25)/.25);
+  if(mobile){
+    box[0]=.5;
+    box[2]=Math.min(box[2],base[2]);
+    box[3]=Math.min(box[3],base[3]);
+    box[1]=Math.max(margin+box[3]/2,Math.min(1-margin-box[3]/2,box[1]));
+    box[5]=portrait?1:0;
+    box[6]=1;
+  }
+  return base.map((value,k)=>value+(box[k]-value)*weight);
+}
 function presetAt(i){
-  if(i===0&&narrow.matches)return wrap(mobileWindow,0,1);
-  const plate=plates[i],sel=plate.dataset.frameTarget;
-  const el=sel&&plate.querySelector(sel);
-  return el?wrap(el,+(plate.dataset.framePad||24),+(plate.dataset.framePresence||0)):presets[i];
+  const plate=plates[i],base=presets[i];
+  if(i===0&&narrow.matches)return fitTarget(mobileWindow,0,1,base,plate.classList.contains('fl-hero'));
+  const sel=plate.dataset.frameTarget;
+  const el=sel&&plate.querySelector(narrow.matches&&sel==='.ab-reach-link'?'.ab-reach':sel);
+  if(el)return fitTarget(el,+(plate.dataset.framePad||24),+(plate.dataset.framePresence||0),base);
+  if(narrow.matches){
+    const block=plate.querySelector('.fl-col, .fl-wrap, .pj-col, .ct-board');
+    if(block)return fitTarget(block,26,base[4],base);
+  }
+  return base;
 }
 function sceneList(plate){
   const l=(plate&&plate.dataset.scenes||'').split(/[\s,]+/).map(n=>NAMES[n]).filter(n=>n!=null);
@@ -499,33 +530,39 @@ function setPlate(i){
   seqIndex=0;select(sequence[0]);
 }
 function targetFrame(){
-  if(hoverEl&&document.contains(hoverEl))return wrap(hoverEl,+(hoverEl.dataset.framePad||14),0);
-  const y=scrollY;const f=presetAt(0).slice();
-  for(let i=1;i<plates.length;i++){
-    const t=easeInOut((y-(anchors[i]-.72*H))/(.62*H));
-    if(t<=0)break;
-    const g=presetAt(i);
-    for(let k=0;k<5;k++)f[k]+=(g[k]-f[k])*t;
+  // Only measure the two sections taking part in this transition.
+  let i=0;
+  while(i+1<plates.length&&scrollY>=anchors[i+1]-.1*H)i++;
+  const f=presetAt(i).slice();
+  if(i+1<plates.length&&scrollY>anchors[i+1]-.72*H){
+    const t=easeInOut((scrollY-(anchors[i+1]-.72*H))/(.62*H));
+    const g=presetAt(i+1);
+    for(let k=0;k<f.length;k++)f[k]+=(g[k]-f[k])*t;
   }
+  if(hoverEl&&document.contains(hoverEl))return fitTarget(hoverEl,+(hoverEl.dataset.framePad||14),0,f);
   return f;
 }
-function targetPixels(){const f=targetFrame();return[f[0]*W,f[1]*H,f[2]*W/2,f[3]*H/2,f[4]];}
+function targetPixels(){
+  const [x,y,width,height,presence,portrait=0,fit=1]=targetFrame();
+  return [x*W,y*H,width*W/2,height*H/2,presence,portrait,fit];
+}
 
 // ---------- Render ----------
 let raf=0,last=0;
 function render(now){
-  const [fx,fy,hw,hh,presence]=cur;
+  const [fx,fy,hw,hh,presence,portrait,fit]=cur;
   const hideCaption=presence<.15||!gl;
   if(caption&&caption.hidden!==hideCaption)caption.hidden=hideCaption;
   if(!gl){
     if(fallback){
-      fallback.classList.toggle('show-grid',activePlate===0);
+      fallback.classList.toggle('show-grid',activePlate===0&&presence>.5);
       fallback.style.left=(fx-hw)+'px';fallback.style.top=(fy-hh)+'px';
       fallback.style.width=(hw*2)+'px';fallback.style.height=(hh*2)+'px';
     }
     return;
   }
-  const pixels=Math.max(8,Math.min(hw/2.2,hh/2.05));
+  const offset=hw*.34*portrait;
+  const pixels=Math.max(8,Math.min((hw-offset)/2.2,hh/2.05));
   frameHalfU=[hw/pixels,hh/pixels];
   const draw=drawLevel(now);
   const cw=canvas.width,ch=canvas.height;
@@ -541,7 +578,7 @@ function render(now){
   gl.uniform1f(pu.uOutside,.1);gl.uniform1f(pu.uDraw,draw);
   gl.uniform1f(pu.uPointerGlow,pointerGlow*.45);gl.uniform1f(pu.uAspect,W/H);
   gl.uniform2f(pu.uTilt,tiltX,tiltY);
-  gl.uniform2f(pu.uCenter,fx/W*2-1,1-fy/H*2);gl.uniform2f(pu.uScale,2*pixels/W,2*pixels/H);
+  gl.uniform2f(pu.uCenter,(fx+offset)/W*2-1,1-fy/H*2);gl.uniform2f(pu.uScale,2*pixels/W,2*pixels/H);
   gl.uniform2f(pu.uFrameHalf,frameHalfU[0],frameHalfU[1]);
   gl.uniform2f(pu.uFrameC,fx/W*2-1,1-fy/H*2);gl.uniform2f(pu.uFrameH,2*hw/W,2*hh/H);
   gl.uniform2f(pu.uPointer,pointerX,pointerY);
@@ -561,6 +598,8 @@ function render(now){
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,bloomB.t);gl.uniform1i(cu.uBloom,1);
   gl.uniform2f(cu.uRes,W,H);gl.uniform2f(cu.uFrameC,fx,H-fy);gl.uniform2f(cu.uFrameH,hw,hh);
   gl.uniform1f(cu.uDraw,draw);gl.uniform1f(cu.uMotion,motion);
+  gl.uniform1f(cu.uFit,narrow.matches?fit*(1-motion):1);
+  gl.uniform1f(cu.uSceneLight,narrow.matches ? .15+.85*smooth(presence) : 1);
   gl.uniform1f(cu.uGrainTime,animatingScene()?now:0);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.activeTexture(gl.TEXTURE0);
@@ -580,9 +619,14 @@ function tick(){
   const ai=activeIndex();if(ai!==activePlate)setPlate(ai);
   // The frame follows its target on a spring; reduced motion snaps.
   const goal=targetPixels();let settling=false;
-  for(let k=0;k<5;k++){
+  // Short integration steps preserve the spring on slower mobile GPUs.
+  const steps=Math.max(1,Math.ceil(dt*90)),step=dt/steps;
+  for(let k=0;k<cur.length;k++){
     if(reduced.matches){cur[k]=goal[k];vel[k]=0;continue;}
-    const a=(goal[k]-cur[k])*70-vel[k]*13.5;vel[k]+=a*dt;cur[k]+=vel[k]*dt;
+    for(let j=0;j<steps;j++){
+      const a=(goal[k]-cur[k])*100-vel[k]*17;
+      vel[k]+=a*step;cur[k]+=vel[k]*step;
+    }
     if(Math.abs(goal[k]-cur[k])>.05||Math.abs(vel[k])>.05)settling=true;
   }
   tiltX+=(tiltTX-tiltX)*.06;tiltY+=(tiltTY-tiltY)*.06;
@@ -593,6 +637,7 @@ function tick(){
 }
 function wake(){if(!raf){last=clock();raf=requestAnimationFrame(tick);}}
 function resize(){
+  const reset=!cur[2]||W!==innerWidth||Math.abs(H-innerHeight)>H*.25;
   W=Math.max(1,innerWidth);H=Math.max(1,innerHeight);ratio=Math.min(devicePixelRatio||1,1.5);
   canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
   if(gl){
@@ -603,7 +648,7 @@ function resize(){
     }catch(error){useFallback(error);}
   }
   measure();
-  if(!cur[2]){const t=targetPixels();for(let k=0;k<5;k++)cur[k]=t[k];}
+  if(reset){const t=targetPixels();for(let k=0;k<t.length;k++)cur[k]=t[k];vel.fill(0);}
   wake();
 }
 

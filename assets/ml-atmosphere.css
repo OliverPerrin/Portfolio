@@ -153,28 +153,49 @@ html:has(.frame-page) { background: #050506; }
     .fl-articles span:last-child { text-align: left; }
 }
 @media (max-width: 720px) {
-    .frame-page .site-header { padding: 20px 24px; }
+    .frame-page { --gutter: clamp(24px, 7vw, 40px); }
+    .frame-page .site-header { padding: max(12px, env(safe-area-inset-top)) var(--gutter) 16px; background: linear-gradient(var(--ink) 53%, transparent); }
     .frame-page .header-location { display: none; }
-    .fl-plate { padding: 14vh 24px 12vh; }
-    .fl-hero { justify-content: flex-start; padding-top: max(68px,10svh); padding-inline: 6vw; }
+    .fl-canvas { height: 100dvh; }
+    .fl-plate { min-height: 100svh; padding: max(84px, 12svh) var(--gutter); }
+    .fl-hero { justify-content: center; padding-block: max(72px, 9svh); }
     .fl-hero::before { display: none; }
+    .fl-mobile-window { display: block; flex: none; height: clamp(210px, 34svh, 80vw); }
     .fl-hero .fl-mobile-window {
         position: relative;
         z-index: -1;
-        background: url("oliver-hiking.jpg") calc(50% - 7vw) 76% / min(78vw, 62svh) auto no-repeat;
-        filter: saturate(.42);
-        opacity: .3;
-        mask-image: radial-gradient(ellipse 44% 55%, black 20%, transparent);
+        overflow: hidden;
+        height: clamp(230px, 39svh, 94vw);
+        mask-image: linear-gradient(to right, black 28%, transparent 93%);
     }
-    .fl-name { font-size: min(16.2vw,12vh); line-height: 1; text-align: center; letter-spacing: -.045em; margin: 3svh 0 4svh; }
+    /* Leave a clear silhouette at the left, with the gridworld on the right. */
+    .fl-hero .fl-mobile-window::before {
+        content: "";
+        position: absolute;
+        height: 205%;
+        aspect-ratio: 3 / 4;
+        left: 23%;
+        top: 53%;
+        transform: translate(-46%, -62%);
+        background: url("oliver-hiking.jpg") center / cover;
+        filter: saturate(.65);
+        opacity: .84;
+        mask-image: linear-gradient(90deg, black 42%, transparent 83%),
+                    linear-gradient(transparent 32%, black 52% 72%, transparent 87%);
+        mask-composite: intersect;
+    }
+    .fl-fallback.show-grid canvas { width: 65%; justify-self: end; }
+    .fl-name { font-size: min(16.6vw,12svh); line-height: 1; text-align: center; letter-spacing: -.045em; margin: 0 0 3.5svh; padding: 0; }
     .fl-name br { display: none; }
-    .fl-intro { max-width: none; margin-top: 0; padding-top: 3.5vh; }
-    .fl-mobile-window { display: block; flex: none; height: 34svh; margin-block: 1px; }
+    .fl-intro { max-width: none; margin: 0; padding-top: 3.5svh; }
+    .fl-hero .fl-intro p { line-height: 1.55; text-wrap: pretty; }
+    .fl-plate .fl-note { line-height: 1.55; }
+    .fl-links { gap: 10px 20px; }
     .fl-work .fl-col, .fl-research .fl-col, .fl-wrap, .fl-projects .fl-wrap { width: 100%; margin: 0; }
     .fl-product .fl-head, .fl-list-head { flex-direction: column; align-items: flex-start; }
     .fl-product .visual-showcase { padding: 0 16px 16px; }
     .fl-close-row { flex-direction: column; align-items: flex-start; }
-    .fl-pause { right: 24px; bottom: 24px; }
+    .fl-pause { right: var(--gutter); bottom: max(10px, env(safe-area-inset-bottom)); min-height: 44px; }
     .fl-caption { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
