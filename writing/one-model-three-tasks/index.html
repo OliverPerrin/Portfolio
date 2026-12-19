@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    <title>One Model, Three Tasks, One Unavoidable Cost | Oliver Perrin</title>
+    <meta name="description" content="How LexiMind compares with BERT on classification, what the gap does and doesn’t show, and why the decoder was worth it.">
+    <meta name="author" content="Oliver Perrin">
+    <link rel="canonical" href="https://oliverperrin.com/writing/one-model-three-tasks/">
+    <meta property="og:title" content="One Model, Three Tasks, One Unavoidable Cost">
+    <meta property="og:description" content="How LexiMind compares with BERT on classification, what the gap does and doesn’t show, and why the decoder was worth it.">
+    <meta property="og:url" content="https://oliverperrin.com/writing/one-model-three-tasks/">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://oliverperrin.com/assets/og-overlook.png?v=3">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta property="article:published_time" content="2026-03-23T12:04:01.387Z">
+    <meta property="article:modified_time" content="2026-12-18">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "One Model, Three Tasks, One Unavoidable Cost",
+        "description": "How LexiMind compares with BERT on classification, what the gap does and doesn’t show, and why the decoder was worth it.",
+        "datePublished": "2026-03-23T12:04:01.387Z",
+        "dateModified": "2026-12-18",
+        "url": "https://oliverperrin.com/writing/one-model-three-tasks/",
+        "author": {
+            "@type": "Person",
+            "name": "Oliver Perrin",
+            "url": "https://oliverperrin.com"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/assets/ml-atmosphere.css">
+    <link rel="stylesheet" href="/assets/pages.css">
+    <link rel="stylesheet" href="/assets/writing.css">
+    <script src="/app.js" defer></script>
+    <script src="/assets/ml-atmosphere.js" defer></script>
+    <script src="/assets/frame-ui.js" defer></script>
+</head>
+<body class="frame-page pg-essay">
+    <canvas class="fl-canvas" aria-hidden="true"></canvas>
+    <div class="fl-fallback" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <a class="wordmark" href="/">Oliver Perrin</a>
+        <span class="header-location">Charlotte, North Carolina</span>
+        <details class="site-index">
+            <summary>Menu <span aria-hidden="true" class="menu-mark"></span></summary>
+            <nav aria-label="Site navigation">
+                <a href="/index.html#work">Work</a>
+                <a href="/writing/">Writing</a>
+                <a href="/about.html">About</a>
+                <a href="/projects.html">Projects</a>
+                <a href="/experience.html">Experience</a>
+                <a href="/contact.html">Contact</a>
+            </nav>
+        </details>
+    </header>
+    <main id="main">
+        <article>
+        <header class="fl-plate es-hero" data-scenes="mtl merge" data-frame="0.8 0.5 0.29 0.6 1" data-frame-medium="0.82 0.5 0.26 0.46 1">
+            <a class="fl-label fl-reveal" href="/writing/">Writing</a>
+            <h1 class="es-title fl-reveal" style="--d:1">One Model, Three Tasks, One Unavoidable Cost</h1>
+            <p class="fl-note fl-reveal" style="--d:2">Hard Parameter Sharing, Soft Failures · <span class="es-nowrap">Part 6 of 6</span><br><time datetime="2026-03-23T12:04:01.387Z">March 23, 2026</time></p>
+        </header>
+
+        <div class="fl-plate es-plate" data-scenes="mtl merge" data-frame="0.775 0.5 0.35 0.7 0.6" data-frame-medium="0.84 0.5 0.22 0.32 0.6">
+            <div class="es-body">
+<p>Every architectural decision in this series has been a trade-off. Pre-LN trades a small amount of representational flexibility for training stability. Dropping the 1/√dₖ division trades an explicit safeguard for one hidden in the initialization. Relative position bias trades simplicity for better long-context generalization. Each trade-off was deliberate, and each one paid off.</p>
+<p>The trade-off in this post did not pay off — not for classification, anyway. Supporting abstractive summarization meant building an encoder-decoder, and LexiMind scores below an encoder-only model on both topic classification and emotion detection. Some cost of that kind was accepted the moment the decoder was added.</p>
+<p>This post measures the gap, goes through what might explain it, and makes the case that the cost was worth paying — because without the decoder, there is no product.</p>
+<h2>Why the decoder was never optional</h2>
+<p>Go back to what this project was supposed to be. Not a research system. A reading assistant — one place where someone completely non-technical could search for a book or a research paper they might actually want to read. The interface is a Gradio demo on HuggingFace Spaces. The user can filter through or search through books or papers and gets back a summary of what the work is about, the emotional register it carries, and the topic it belongs to.</p>
+<p>Three outputs. Three tasks. One model.</p>
+<p>The emotional tone and topic classification tasks could, in principle, be handled by an encoder-only model like BERT. Classify the input, return a label, done. But the summary cannot. A summary is not a label — it is generated text, a back-cover style description of a book or an abstract-style description of a paper, produced word by word from an input that might be 512 tokens long. That requires a decoder. There is no encoder-only architecture that produces it.</p>
+<p>So the decoder was never an architectural preference. It was a product requirement for what I wanted to build. The moment the project scope included summarization as a user-facing output, the encoder-decoder design was the only option. Every classification cost that follows from that choice is the cost of building the tool as intended rather than a simpler version of it that does less.</p>
+<h2>What the decoder demands from the encoder</h2>
+<p>In an encoder-decoder model, the encoder serves two masters simultaneously. It must produce representations good enough for the classification heads branching from it — the topic head and the emotion head — and it must produce representations good enough for the decoder to perform cross-attention over during generation.</p>
+<p>These are not the same requirement. Classification heads need representations that capture discriminative features — the topical vocabulary distributed across a document, the emotionally salient phrases concentrated in specific tokens. The decoder needs representations that capture the full semantic content of the source passage, compressed into a form that cross-attention can query effectively during autoregressive generation.</p>
+<p>During training, every summarization step backpropagates gradients through the 138M parameter decoder and then through the shared encoder. These gradients are large — the decoder is large — and they pull the encoder’s representations toward what makes generation easier. The classification heads push back on their own steps, but they are pushing against a heavier signal. The encoder learns a compromise: representations that are good enough for classification and good enough for generation, which means they are not optimal for either.</p>
+<p>That is the expected cost of hard parameter sharing. The question is how large it is, and whether what it buys justifies it.</p>
+<h2>Measuring the cost against BERT</h2>
+<p>To put a number on the gap, BERT-base-uncased (110M parameters) was run in three configurations: single-task topic, single-task emotion, and joint multi-task on both classification tasks. Same data splits, same optimizer settings, same head architectures — attention pooling with a two-layer MLP for emotion, mean pooling with a linear projection for topic. Two things were not the same, and both matter below: the threshold used to score emotion, and how the multi-task run sampled its tasks.</p>
+<hr>
+<figure>
+    <img src="/writing/one-model-three-tasks/bert-comparison.webp" width="486" height="342" loading="lazy" alt="Table V, LexiMind against BERT-base baselines (LexiMind, BERT topic, BERT emotion, BERT multi-task). Topic accuracy: 85.7%, 87.3%, none, 79.9%. Topic macro F1: 0.854, 0.878, none, 0.776. Emotion sample-average F1: 0.352, none, 0.608, 0.607. Emotion macro F1: 0.143, none, 0.469, 0.487. Emotion micro F1: 0.443, none, 0.607, 0.600. Emotion macro F1 with tuned thresholds: 0.294, none, 0.512, 0.510. Summarization BERTScore F1: LexiMind 0.830, no BERT result.">
+</figure>
+<p><em>Four columns. The dashes in BERT’s summarization row are not missing data — they are the point. Where both models have a number, you can see the gap. Where BERT has a dash, you can see what the gap buys.</em></p>
+<hr>
+<p>BERT single-task topic accuracy: 87.3%. LexiMind: 85.7%. A 1.6 point gap, which on 189 validation examples is three documents.</p>
+<p>BERT single-task emotion sample F1: 0.608. LexiMind: 0.352. That is 42% lower, but it isn’t a like-for-like number. BERT was scored at a threshold of 0.3 and LexiMind at 0.5. At 0.3, on the validation subset used during training, LexiMind reached 0.459, which is 25% lower. With per-class thresholds tuned for both, it is 0.503 against 0.628, or 20% lower.</p>
+<p>The topic gap is too small to read much into. The emotion gap is real under every threshold, and there are two obvious suspects. The first is the decoder pressure described above. The second is domain mismatch: GoEmotions is sourced from Reddit comments, while the rest of LexiMind’s training data is academic papers and literary prose.</p>
+<p>Neither can be the whole story. LexiMind’s own single-task emotion model, trained on GoEmotions alone with no summarization steps, scored 0.218. With nothing else sharing the encoder, it was still far behind BERT. That points at the setup itself: how FLAN-T5’s encoder was pre-trained, how its states are pooled, and where the threshold sits. Separating those would take a run this project doesn’t have yet, with FLAN-T5’s encoder alone, the final heads, matched thresholds, and one task at a time.</p>
+<h2>What the cost buys</h2>
+<p>The last row of Table V has dashes in every BERT column. BERT cannot produce abstractive summaries. There is no decoder, no autoregressive generation mechanism, no way to take a 512-token input passage and produce a back-cover description of a book or an abstract-style summary of a research paper.</p>
+<p>This is not a performance gap. It is a categorical absence — and it is precisely the gap that makes the reading assistant work. A user searching for something to read does not want a classification label. They want to know what a book is about, whether it carries the emotional weight they are looking for, and whether it belongs to the topic they are exploring. All three outputs together are what makes the tool useful. Remove the summary and you have a topic tagger. That is a different, much less useful thing.</p>
+<p>LexiMind’s BERTScore F1 of 0.830 on summarization suggests the generated descriptions land close to the references in meaning. The gap between ROUGE-1 of 0.310 and BERTScore of 0.830 fits that: ROUGE measures lexical overlap and penalizes paraphrasing, while BERTScore measures semantic similarity and rewards it. BERTScore values tend to run high in general, so 0.830 is better for comparing systems than as a grade on its own.</p>
+<p>No BERT configuration produces this. That is what the classification gap pays for.</p>
+<h2>The result that didn’t hold up</h2>
+<p>Before closing the cost accounting, there is one number in Table V that looks more dramatic than it is.</p>
+<p>BERT MTL topic accuracy: <strong>79.9%</strong>.</p>
+<p>BERT trained jointly on topic classification and emotion detection drops 7.4 percentage points on topic accuracy compared to BERT trained on topic alone. An earlier version of this post called that proof that naive multi-task training was the real cause of LexiMind’s gap, and said the Post 5 fixes would have closed most of it. Both claims were wrong.</p>
+<p>First, that run wasn’t naive. It used the same attention pooling on the emotion head, and it was supposed to use the same temperature sampling with α = 0.5.</p>
+<p>Second, the sampler had a bug. It raised each dataset size to the power 1/α instead of α, so it squared the sizes when it should have taken their square roots. Topic should have received about 22% of the training steps. The training log shows 0.7%: around 32 topic batches per epoch, when one full pass over the topic data takes 341. The best checkpoint came at epoch 4, after 137 topic batches in total, less than half a pass. The topic-only BERT had seen about 1,700 by its best epoch.</p>
+<p>So 79.9% mostly measures a model that barely saw the topic task, scored on 189 examples where the whole drop is 14 documents. It can’t separate the cost of the decoder from the cost of multi-task training. That needs a rerun with the exponent fixed. LexiMind’s own trainer has the exponent the right way round, so the Post 5 results aren’t affected.</p>
+<p>What the run does show is how quietly this kind of mistake passes. One inverted exponent starved a task, nothing crashed, and the only symptom was a believable number in a results table. Log how many batches each task actually gets.</p>
+<h2>The full picture</h2>
+<hr>
+<figure>
+    <img src="/writing/one-model-three-tasks/baselines.webp" width="484" height="172" loading="lazy" alt="Table III, comparison with baselines (summarization ROUGE-L, topic accuracy, emotion F1). Random or majority: none, 14.3%, 0.036. FLAN-T5 zero-shot: 0.121, 58.2%, 0.089. Single-task: 0.179, 82.0%, 0.218. Improved multi-task: 0.185, 85.7%, 0.352.">
+</figure>
+<p><em>Random baseline through zero-shot through single-task through improved MTL. Reading this table last, after the BERT comparison, gives it the right frame: these are the results of a unified three-task model trained on a consumer GPU in nine hours, built to serve a real user-facing application. The ceiling for any individual task is higher. That was always known. It was always the cost of building the whole thing.</em></p>
+<hr>
+<p>One additional measurement worth stating: training the identical architecture from random initialization produces ROUGE-L of 0.098, 45.2% topic accuracy, and emotion F1 of 0.082. FLAN-T5 initialization produces 0.185, 85.7%, and 0.352 — absolute gains of +0.087 ROUGE-L, +40.5 percentage points topic, +0.270 emotion F1. Pre-training is load-bearing. Fine-tuning alone cannot replicate what large-scale pre-training provides, and zero-shot FLAN-T5 without fine-tuning reaches only 58.2% topic accuracy, so fine-tuning is equally non-optional. The full performance requires both, in sequence.</p>
+<h2>Closing the series</h2>
+<p>This project started with a simple goal: one place where a non-technical reader could search for a book or a paper they might want to read. A summary to tell them what it is about. An emotional tone to tell them how it feels. A topic to tell them where it belongs. Three outputs, unified into a single search experience through a Gradio interface anyone can use.</p>
+<p>Building that required a decoder, and the decoder came with a classification gap: about three documents on topic, and a real one on emotion. How much of the emotion gap belongs to the decoder, and how much to the encoder, the pooling and the thresholds, is still open.</p>
+<p>One model. Three tasks. One unavoidable cost. Now you know roughly how big it is, what is still unexplained, and what it buys.</p>
+<hr>
+<p>Thank you for reading this series, it’s my first of many to come. I really appreciate any feedback and please don’t hesitate to share it!</p>
+<p>Thanks for reading and remember to stay curious!</p>
+<p class="es-fix">Corrected <time datetime="2026-12-18">December 18, 2026</time>. The BERT multi-task baseline had a sampling bug and used the Post 5 interventions, so the argument built on it is withdrawn. The emotion scores were also compared at different thresholds, and the 72% gap was a miscalculation.</p>
+            </div>
+            <nav class="es-series" aria-label="Series">
+                <p class="fl-note">Hard Parameter Sharing, Soft Failures · <span class="es-nowrap">Part 6 of 6</span></p>
+                <a rel="prev" href="/writing/why-multi-task-learning-fails/"><span>Previous</span>Why Multi-Task Learning Quietly Fails (And Two Fixes That Actually Work)</a>
+                <p>Code: <a href="https://github.com/OliverPerrin/LexiMind">github.com/OliverPerrin/LexiMind</a></p>
+            </nav>
+            <p class="es-back"><a class="fl-link" href="/writing/">All writing</a></p>
+        </div>
+        </article>
+
+        <footer class="fl-plate fl-close" data-frame="0.5 0.5 0.96 0.8 0.5" data-scenes="mtl merge">
+            <a class="fl-hello fl-reveal" href="mailto:oliver.t.perrin@gmail.com">Say hello</a>
+            <div class="fl-close-row fl-reveal" style="--d:2">
+                <nav aria-label="Elsewhere"><a href="https://github.com/OliverPerrin">GitHub</a><a href="https://www.linkedin.com/in/oliverperrin/">LinkedIn</a></nav>
+                <span>© 2026 Oliver Perrin</span>
+            </div>
+        </footer>
+    </main>
+    <button type="button" class="fl-pause" aria-pressed="false">Pause</button>
+    <div class="fl-caption is-hidden" aria-hidden="true"></div>
+</body>
+</html>

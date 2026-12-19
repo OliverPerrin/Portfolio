@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    <title>Byte Pair Encoding From Scratch and the Tradeoffs the Tutorials Skip | Oliver Perrin</title>
+    <meta name="description" content="A walkthrough of BPE from the merge loop to byte-level encoding, with the failure modes most posts skip past in a sentence.">
+    <meta name="author" content="Oliver Perrin">
+    <link rel="canonical" href="https://oliverperrin.com/writing/byte-pair-encoding/">
+    <meta property="og:title" content="Byte Pair Encoding From Scratch and the Tradeoffs the Tutorials Skip">
+    <meta property="og:description" content="A walkthrough of BPE from the merge loop to byte-level encoding, with the failure modes most posts skip past in a sentence.">
+    <meta property="og:url" content="https://oliverperrin.com/writing/byte-pair-encoding/">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://oliverperrin.com/assets/og-overlook.png?v=3">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta property="article:published_time" content="2026-05-15T01:01:42.350Z">
+    <meta property="article:modified_time" content="2026-12-18">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "Byte Pair Encoding From Scratch and the Tradeoffs the Tutorials Skip",
+        "description": "A walkthrough of BPE from the merge loop to byte-level encoding, with the failure modes most posts skip past in a sentence.",
+        "datePublished": "2026-05-15T01:01:42.350Z",
+        "dateModified": "2026-12-18",
+        "url": "https://oliverperrin.com/writing/byte-pair-encoding/",
+        "author": {
+            "@type": "Person",
+            "name": "Oliver Perrin",
+            "url": "https://oliverperrin.com"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/assets/ml-atmosphere.css">
+    <link rel="stylesheet" href="/assets/pages.css">
+    <link rel="stylesheet" href="/assets/katex/katex.css">
+    <link rel="stylesheet" href="/assets/writing.css">
+    <script src="/app.js" defer></script>
+    <script src="/assets/ml-atmosphere.js" defer></script>
+    <script src="/assets/frame-ui.js" defer></script>
+</head>
+<body class="frame-page pg-essay">
+    <canvas class="fl-canvas" aria-hidden="true"></canvas>
+    <div class="fl-fallback" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <a class="wordmark" href="/">Oliver Perrin</a>
+        <span class="header-location">Charlotte, North Carolina</span>
+        <details class="site-index">
+            <summary>Menu <span aria-hidden="true" class="menu-mark"></span></summary>
+            <nav aria-label="Site navigation">
+                <a href="/index.html#work">Work</a>
+                <a href="/writing/">Writing</a>
+                <a href="/about.html">About</a>
+                <a href="/projects.html">Projects</a>
+                <a href="/experience.html">Experience</a>
+                <a href="/contact.html">Contact</a>
+            </nav>
+        </details>
+    </header>
+    <main id="main">
+        <article>
+        <header class="fl-plate es-hero" data-scenes="attention kv" data-frame="0.8 0.5 0.29 0.6 1" data-frame-medium="0.82 0.5 0.26 0.46 1">
+            <a class="fl-label fl-reveal" href="/writing/">Writing</a>
+            <h1 class="es-title fl-reveal" style="--d:1">Byte Pair Encoding From Scratch and the Tradeoffs the Tutorials Skip</h1>
+            <p class="fl-note fl-reveal" style="--d:2"><time datetime="2026-05-15T01:01:42.350Z">May 14, 2026</time></p>
+            <p class="es-sub fl-reveal" style="--d:3">A walkthrough of BPE from the merge loop to byte-level encoding, with the failure modes most posts skip past in a sentence.</p>
+        </header>
+
+        <div class="fl-plate es-plate" data-scenes="attention kv" data-frame="0.775 0.5 0.35 0.7 0.6" data-frame-medium="0.84 0.5 0.22 0.32 0.6">
+            <div class="es-body">
+<p>The tokenizer is the only layer in a modern language model that is trained, frozen before the first forward pass of the actual model, and then never updates again. Every loss curve you stare at, every emergent capability, every benchmark score has already been quietly conditioned on the choices a tokenizer made before training began. And in most ML tutorials the entire thing gets one sentence: “we use Byte Pair Encoding.”</p>
+<p>This post is the version of that sentence I would have wanted as a walkthrough — what BPE actually does, why it does it that way, what it looks like in forty lines of Python, and what breaks in production when the corpus the tokenizer was fit to does not match the task the model is asked to perform. It is the first deep-dive in a series I am writing from the bottom of the LLM stack upward. The tokenizer is the bottom.</p>
+<h2>The character-versus-word dilemma</h2>
+<p>A model operates on integers. Text is a sequence of characters, or more precisely a sequence of Unicode codepoints. So a tokenizer is a function T: text → ℤⁿ that maps a string to a sequence of integer ids in some fixed vocabulary V. The choice of V is what is contentious.</p>
+<p>Two extremes mark out the space. <strong>Character-level tokenization</strong> uses |V| equal to roughly the number of characters in the language — for English ASCII, around 128. Every string becomes a sequence as long as its character count. Embedding tables are tiny. Out-of-vocabulary inputs do not exist. But sequences are extremely long, and the model has to discover from scratch that the three characters <code>c</code>, <code>a</code>, <code>t</code> form a unit. Attention is O(n²) in sequence length, so every doubling of length is roughly a 4x compute hit.</p>
+<p><strong>Word-level tokenization</strong> goes the other way. |V| is the number of distinct words in the training corpus — for English news text, roughly 10⁶. Sequences are short. The model gets <code>cat</code> as a single semantic unit. But the embedding table is huge, and any word the tokenizer did not see during fitting becomes an <code>&lt;UNK&gt;</code> token, throwing away whatever signal that word carried. Morphological variants (<code>run</code>, <code>runs</code>, <code>running</code>, <code>runner</code>) all get separate ids with no shared representation.</p>
+<p>Subword tokenization is the compromise. The vocabulary is somewhere in the 30K-to-250K range — big enough that common words become single tokens, small enough that rare or novel strings decompose into smaller pieces the model has already learned. The compromise has many variants. BPE is the one almost every modern LLM uses.</p>
+<h2>What BPE actually does</h2>
+<p>Byte Pair Encoding was originally a data compression algorithm published by Philip Gage in 1994. Sennrich, Haddow, and Birch repurposed it for neural machine translation in 2015, and it has been the dominant subword tokenizer ever since.</p>
+<p>The algorithm has one moving part: a loop that repeatedly merges the most frequent adjacent pair of symbols in the corpus into a new symbol, until the vocabulary reaches a target size.</p>
+<p>Concretely:</p>
+<ol><li><p>Initialize the vocabulary V with every base character that appears in the corpus, plus a special end-of-word marker.</p></li><li><p>Represent every word in the corpus as a sequence of those base symbols.</p></li><li><p>Count adjacent pair frequencies across the corpus, weighted by word count.</p></li><li><p>Pick the most frequent pair (a, b) and add the merged symbol ab to V. Record the merge rule (a, b) → ab.</p></li><li><p>Apply the merge everywhere it appears in the corpus.</p></li><li><p>Repeat steps 3–5 until |V| hits the target.</p></li></ol>
+<p>The output of training is two artifacts: the vocabulary V, an ordered list of tokens, and the ordered sequence of merge rules. At inference time, the tokenizer applies those merges greedily, in the order they were learned, to a new input.</p>
+<p>Written as an optimization, each merge step is</p>
+<div class="es-math"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable width="100%"><mtr><mtd width="50%"></mtd><mtd><mrow><mo stretchy="false">(</mo><msup><mi>a</mi><mo>∗</mo></msup><mo separator="true">,</mo><msup><mi>b</mi><mo>∗</mo></msup><mo stretchy="false">)</mo><mo>=</mo><mi>arg</mi><mo>⁡</mo><munder><mrow><mi>max</mi><mo>⁡</mo></mrow><mrow><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>b</mi><mo stretchy="false">)</mo></mrow></munder><munder><mo>∑</mo><mrow><mi>w</mi><mo>∈</mo><mi>C</mi></mrow></munder><mi>f</mi><mo stretchy="false">(</mo><mi>w</mi><mo stretchy="false">)</mo><mo>⋅</mo><msub><mtext>count</mtext><mi>w</mi></msub><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>b</mi><mo stretchy="false">)</mo></mrow></mtd><mtd width="50%"></mtd><mtd><mtext>(1)</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex">(a^*, b^*) = \arg\max_{(a, b)} \sum_{w \in C} f(w) \cdot \text{count}_w(a, b) \tag{1}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7387em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">∗</span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7387em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">∗</span></span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3717em;vertical-align:-1.3217em;"></span><span class="mop">ar<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.309em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">a</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">b</span><span class="mclose mtight">)</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.966em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mrel mtight">∈</span><span class="mord mathnormal mtight" style="margin-right:0.0715em;">C</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3217em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord text"><span class="mord">count</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span></span><span class="katex-tag"><span class="katex-strut" style="height:2.3717em;vertical-align:-1.3217em;"></span><span class="mord text"><span class="mord">(</span><span class="mord"><span class="mord">1</span></span><span class="mord">)</span></span></span></span></span></span></div>
+<p>where C is the training corpus, f(w) is the frequency of word w, and count_w(a, b) is the number of times the pair (a, b) appears in the current symbol-sequence representation of w. The objective is purely frequency-based. There is no likelihood model. No information-theoretic justification beyond “merging the most common pair compresses the corpus the most.” That simplicity is part of why BPE works — and part of why it has the failure modes we will get to.</p>
+<p><a class="fl-link" href="https://liminalml.com/">Practice or Review These Concepts</a></p>
+<h2>Implementing BPE in forty lines</h2>
+<p>Here is the entire training procedure, end to end, in standard Python. No frameworks.</p>
+<pre tabindex="0"><code>from collections import Counter
+
+def get_pair_counts(splits, word_counts):
+    pair_counts = Counter()
+    for word, count in word_counts.items():
+        symbols = splits[word]
+        for i in range(len(symbols) - 1):
+            pair_counts[(symbols[i], symbols[i + 1])] += count
+    return pair_counts
+
+def merge_pair(pair, splits):
+    new_splits = {}
+    merged = pair[0] + pair[1]
+    for word, symbols in splits.items():
+        new_symbols, i = [], 0
+        while i &lt; len(symbols):
+            if i &lt; len(symbols) - 1 and symbols[i] == pair[0] and symbols[i + 1] == pair[1]:
+                new_symbols.append(merged)
+                i += 2
+            else:
+                new_symbols.append(symbols[i])
+                i += 1
+        new_splits[word] = new_symbols
+    return new_splits
+
+def train_bpe(corpus_words, target_vocab_size):
+    word_counts = Counter(corpus_words)
+    splits = {w: list(w) + ["&lt;/w&gt;"] for w in word_counts}
+    merges = []
+    vocab = set(ch for w in word_counts for ch in w) | {"&lt;/w&gt;"}
+    while len(vocab) &lt; target_vocab_size:
+        pair_counts = get_pair_counts(splits, word_counts)
+        if not pair_counts:
+            break
+        best, _ = pair_counts.most_common(1)[0]
+        splits = merge_pair(best, splits)
+        merges.append(best)
+        vocab.add(best[0] + best[1])
+    return vocab, merges</code></pre>
+<p>A few things are worth saying out loud about that loop. First, the <code>&lt;/w&gt;</code> end-of-word marker is what lets the tokenizer distinguish “low” the word from “low” as a prefix of “lower.” Without it, BPE would merge across word boundaries and produce nonsense. Second, the implementation above is O(V · N) where V is the target vocab size and N is the total symbol count — fine for a tutorial, slow for a billion-token corpus. Production tokenizer libraries use linked-list representations and priority queues to bring this down. Third, the merge order matters at inference: applying the merges in a different order produces different tokenizations.</p>
+<h2>Walking through the first six merges</h2>
+<p>Take the textbook miniature corpus:</p>
+<pre tabindex="0"><code>low low low low low lower lower lowest newest newest newest newest widest widest widest</code></pre>
+<p>Five <code>low</code>, two <code>lower</code>, one <code>lowest</code>, four <code>newest</code>, three <code>widest</code>. Initial vocabulary is the set of characters that appear plus <code>&lt;/w&gt;</code>: <code>{l, o, w, e, r, s, t, n, i, d, &lt;/w&gt;}</code> — 11 symbols.</p>
+<p>Before the first merge, the pair frequencies look like this.</p>
+<figure>
+    <img src="/writing/byte-pair-encoding/pair-frequencies.webp" width="1110" height="612" loading="lazy" alt="Bar chart of adjacent pair frequencies before the first merge. (l,o), (o,w), (e,s), (s,t) and (t,&lt;/w&gt;) are tied at 8; (w,e) has 7, (w,&lt;/w&gt;) 5 and (n,e) 4.">
+</figure>
+<p>Five pairs are tied at a frequency of 8: <code>(l, o)</code>, <code>(o, w)</code>, <code>(e, s)</code>, <code>(s, t)</code>, and <code>(t, &lt;/w&gt;)</code>. Frequency-tied pairs are why two different BPE implementations can produce different vocabularies on the same corpus — the tie-breaker is implementation-defined.</p>
+<p>Let us say our implementation breaks ties by insertion order and picks <code>(l, o)</code> first. After six merges in a row, the trained merge rules might be:</p>
+<ol><li><p>(l, o) → lo. Tied first, picked by insertion order.</p></li><li><p>(lo, w) → low. All low-prefixed words contribute.</p></li><li><p>(e, s) → es. Shared by lowest, newest and widest.</p></li><li><p>(es, t) → est. Three “est” words contribute.</p></li><li><p>(est, &lt;/w&gt;) → est&lt;/w&gt;. Same three words, suffix-anchored.</p></li><li><p>(low, &lt;/w&gt;) → low&lt;/w&gt;. Five standalone lows collapse.</p></li></ol>
+<p>After these six merges, the word “low” tokenizes as a single token <code>low&lt;/w&gt;</code>. The word “lowest” tokenizes as <code>low</code> + <code>est&lt;/w&gt;</code> — two tokens that compose the meaning. “Lower” is <code>low</code> + <code>e</code> + <code>r</code> + <code>&lt;/w&gt;</code> — four tokens, because we never built a merge for the <code>er&lt;/w&gt;</code> suffix in this tiny example.</p>
+<p>That last point is the one to internalize. <strong>The tokenizer’s vocabulary is a fossilized record of what was statistically common in the training corpus.</strong> If “lower” had appeared a hundred times instead of twice, it would have been a single token. If the corpus had been Latin instead of English, it would not have learned <code>est&lt;/w&gt;</code> as a unit at all. There is nothing principled about which strings end up as single tokens beyond their training-time frequency.</p>
+<h2>The vocab-size tradeoff</h2>
+<p>The target vocab size is a hyperparameter, and the tradeoff is real. Larger vocabularies produce shorter sequences but bigger embedding tables.</p>
+<p>The expected sequence length under a trained BPE is bounded above by the number of base symbols (every character, plus one end-of-word marker per word) and approaches the word count as the vocabulary grows. The embedding parameter count is exactly</p>
+<div class="es-math"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable width="100%"><mtr><mtd width="50%"></mtd><mtd><mrow><msub><mi>P</mi><mtext>embed</mtext></msub><mo>=</mo><mi mathvariant="normal">∣</mi><mi mathvariant="script">V</mi><mi mathvariant="normal">∣</mi><mo>⋅</mo><msub><mi>d</mi><mtext>model</mtext></msub></mrow></mtd><mtd width="50%"></mtd><mtd><mtext>(2)</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex">P_{\text{embed}} = |\mathcal{V}| \cdot d_{\text{model}} \tag{2}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">embed</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathcal" style="margin-right:0.0822em;">V</span><span class="mord">∣</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">model</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span><span class="katex-tag"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">(</span><span class="mord"><span class="mord">2</span></span><span class="mord">)</span></span></span></span></span></span></div>
+<p>For a model with d<sub>model</sub> = 768, doubling the vocabulary from 32K to 64K adds 24.6M parameters to the embedding table alone — before you have added a single transformer block. For a small model that is a meaningful slice of the parameter budget. For a 70B-parameter model it is noise.</p>
+<p>You can watch the curve play out on a small corpus.</p>
+<figure>
+    <img src="/writing/byte-pair-encoding/vocab-size-tradeoff.webp" width="1182" height="657" loading="lazy" alt="Line chart against vocabulary size from about 27 to 182. Average tokens per word falls from about 4.8 to 1.0 with diminishing returns, while embedding parameters rise linearly from about 0.02 to 0.14 million.">
+</figure>
+<pre tabindex="0"><code>import matplotlib.pyplot as plt
+import numpy as np
+
+def tokenize(word, merges):
+    splits = {word: list(word) + ["&lt;/w&gt;"]}
+    for pair in merges:              # same order they were learned
+        splits = merge_pair(pair, splits)
+    return splits[word]
+
+def average_tokens_per_word(corpus_words, merges):
+    counts = Counter(corpus_words)
+    total = sum(n * len(tokenize(w, merges)) for w, n in counts.items())
+    return total / len(corpus_words)
+
+# corpus_words is any list of words, for example open("corpus.txt").read().split()
+# train_bpe(corpus_words, target_vocab_size) from above, run repeatedly
+points = []
+for target in [30, 40, 60, 80, 100, 140, 180]:
+    vocab, merges = train_bpe(corpus_words, target)
+    avg = average_tokens_per_word(corpus_words, merges)
+    points.append((len(vocab), avg))
+
+vocabs = np.array([p[0] for p in points])
+tok_per_word = np.array([p[1] for p in points])
+embed_params = vocabs * 768 / 1e6
+
+fig, ax1 = plt.subplots(figsize=(8, 4.5))
+ax1.plot(vocabs, tok_per_word, label="Tokens / word")
+ax1.set_xlabel("Vocabulary size")
+ax2 = ax1.twinx()
+ax2.plot(vocabs, embed_params, linestyle="--", label="Embedding params (M)")
+plt.savefig("vocab-size-tradeoff.png", dpi=150)</code></pre>
+<p>The tokens-per-word curve has the diminishing-returns shape you would expect: the first few dozen merges crush sequence length, and then each additional merge buys less compression than the one before. The embedding curve is exactly linear because of the equation above. Where the two curves cross is meaningless in absolute terms — they are on different units — but the shape persists at every scale.</p>
+<p>This is why model designers cannot just keep growing the vocabulary. GPT-2 picked 50,257 — at d<sub>model</sub> = 768, that is 38.6M embedding parameters, around 30% of the small model’s total. GPT-4’s cl100k_base jumped to roughly 100,277 tokens, covering far more languages and code. Llama 2 used 32,000 tokens even at 70B parameters. Llama 3 used 128,000 even at 8B. The vocabulary grew with the range of text the model had to cover, not because the algorithm improved.</p>
+<p>There is a second-order effect worth naming. A bigger vocabulary lets the same context window hold more text. Meta reported that Llama 3’s 128K tokenizer needs up to 15% fewer tokens than Llama 2’s 32K one for the same text. On Korean or Japanese or Hindi the gap is much larger, because smaller English-fit vocabularies fragment non-Latin scripts harder. <strong>A multilingual model with too small a vocabulary effectively has a smaller context window for non-English users than it advertises.</strong></p>
+<p><a class="fl-link" href="https://liminalml.com/">Try LiminalML.com</a></p>
+<h2>Byte-level BPE: the GPT-2 trick</h2>
+<p>There is a problem with the algorithm as stated. The base vocabulary is the set of characters in the training corpus. If a user later sends a character that was not in training — an emoji, a rare CJK ideograph, a script the corpus never touched — the tokenizer has no way to represent it. Classic BPE implementations handle this with a fallback &lt;UNK&gt; token, and the input gets silently mangled.</p>
+<p>GPT-2 introduced the fix that became standard. Train BPE not on Unicode characters but on UTF-8 bytes. The base vocabulary is exactly 256 — every possible byte value. Every string in any language, on any planet, on any future Unicode standard, is a sequence of those 256 base symbols. There is no out-of-vocabulary input. Ever.</p>
+<pre tabindex="0"><code>def to_byte_symbols(text):
+    return list(text.encode("utf-8"))
+
+# Every input — ASCII, Cyrillic, CJK, emoji — becomes a list of 0-255 ints.
+to_byte_symbols("hello")   # [104, 101, 108, 108, 111]
+to_byte_symbols("café")    # [99, 97, 102, 195, 169]
+to_byte_symbols("東京")    # [230, 157, 177, 228, 186, 172]</code></pre>
+<p>The cost is that strings in non-Latin scripts are <em>longer</em> in bytes than they are in characters. UTF-8 uses one byte per ASCII character, two for most Latin diacritics and Cyrillic, three for most CJK characters, and four for most emoji. So before any merges happen, the string “東京” is a 6-byte sequence, not a 2-character sequence.</p>
+<figure>
+    <img src="/writing/byte-pair-encoding/bytes-vs-codepoints.webp" width="1333" height="661" loading="lazy" alt="Bar chart of codepoints against UTF-8 bytes: hello 5 and 5, café 4 and 5, Moskva in Cyrillic 6 and 12, Tokyo in Japanese 2 and 6, annyeong in Hangul 2 and 6, rocket and fire emoji 2 and 8.">
+</figure>
+<pre tabindex="0"><code>samples = ["hello", "café", "Москва", "東京", "안녕", "🚀🔥"]
+codepoints = [len(s) for s in samples]
+bytes_utf8 = [len(s.encode("utf-8")) for s in samples]
+
+import matplotlib.pyplot as plt
+import numpy as np
+x = np.arange(len(samples))
+fig, ax = plt.subplots(figsize=(9, 4.5))
+ax.bar(x - 0.2, codepoints, 0.4, label="Codepoints")
+ax.bar(x + 0.2, bytes_utf8, 0.4, label="UTF-8 bytes")
+ax.set_xticks(x); ax.set_xticklabels(samples)
+ax.legend(); plt.savefig("byte-vs-codepoint.png", dpi=150)</code></pre>
+<p>The merge loop is then expected to recover those 2x–4x byte multipliers by learning common multi-byte sequences as single tokens. In practice this works fine for languages well-represented in the corpus and worse for those that are not. The Tokyo example takes 4 tokens in GPT-2 and still takes 3 in GPT-4’s cl100k_base, so even a much larger vocabulary has no single token for the name of Japan’s capital.</p>
+<p>One implementation detail that is easy to miss: GPT-2’s tokenizer does not actually merge on raw byte integers. It first remaps the 256 byte values to a printable Unicode range (avoiding control characters that would mangle the merge tables), trains BPE on that remapped string, and inverts the mapping at inference. This is a hack to keep the merge files human-readable. It does not change the mathematics — the algorithm is still byte-level BPE.</p>
+<h2>BPE, WordPiece, and Unigram — what is actually different</h2>
+<p>Three subword tokenization algorithms dominate. They are often grouped together as “BPE-like,” which papers over real differences in what they optimize.</p>
+<p><strong>BPE</strong> selects the next merge by raw frequency, building the vocabulary bottom-up by merging the most common adjacent pair. It is greedy and deterministic given a tie-break rule. Used by GPT-2, GPT-3, GPT-4, Llama, and Mistral.</p>
+<p><strong>WordPiece</strong>, used by BERT and its descendants, looks identical from the outside — bottom-up merging, similar vocabulary shape — but selects pairs by likelihood rather than frequency. The selection criterion is essentially count(a, b) divided by count(a) times count(b). The intuition is that the pair (t, h) co-occurs a lot in English not because “th” is a strongly-bound unit but because t and h are each individually common. WordPiece’s criterion discounts that. In practice, the resulting vocabularies look very similar to BPE’s on English, which is part of why WordPiece never gained ground after BERT.</p>
+<p><strong>Unigram</strong> is the structurally different one. It starts with a large overcomplete vocabulary — say, all subwords up to length 5 that appear in the corpus — and iteratively prunes. The objective is</p>
+<div class="es-math"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable width="100%"><mtr><mtd width="50%"></mtd><mtd><mrow><mi mathvariant="script">L</mi><mo stretchy="false">(</mo><mi mathvariant="script">V</mi><mo stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>w</mi><mo>∈</mo><mi>C</mi></mrow></munder><mi>f</mi><mo stretchy="false">(</mo><mi>w</mi><mo stretchy="false">)</mo><mi>log</mi><mo>⁡</mo><munder><mo>∑</mo><mrow><mi>s</mi><mo>∈</mo><mi>S</mi><mo stretchy="false">(</mo><mi>w</mi><mo separator="true">,</mo><mi mathvariant="script">V</mi><mo stretchy="false">)</mo></mrow></munder><mi>P</mi><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">)</mo></mrow></mtd><mtd width="50%"></mtd><mtd><mtext>(3)</mtext></mtd></mtr></mtable><annotation encoding="application/x-tex">\mathcal{L}(\mathcal{V}) = \sum_{w \in C} f(w) \log \sum_{s \in S(w, \mathcal{V})} P(s) \tag{3}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathcal">L</span><span class="mopen">(</span><span class="mord mathcal" style="margin-right:0.0822em;">V</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.566em;vertical-align:-1.516em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mrel mtight">∈</span><span class="mord mathnormal mtight" style="margin-right:0.0715em;">C</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3217em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.809em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="mrel mtight">∈</span><span class="mord mathnormal mtight" style="margin-right:0.0576em;">S</span><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mpunct mtight">,</span><span class="mord mathcal mtight" style="margin-right:0.0822em;">V</span><span class="mclose mtight">)</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.516em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mclose">)</span></span><span class="katex-tag"><span class="katex-strut" style="height:2.566em;vertical-align:-1.516em;"></span><span class="mord text"><span class="mord">(</span><span class="mord"><span class="mord">3</span></span><span class="mord">)</span></span></span></span></span></span></div>
+<p>where S(w, V) is the set of valid tokenizations of word w under vocabulary V and P(s) is the product of the probabilities of the tokens in s. The training loop drops the tokens whose removal least hurts L, and repeats until the target vocab size is reached.</p>
+<p>The valuable property of Unigram is that it does not just produce one tokenization per string. It produces a distribution over tokenizations, parameterized by P(s). At training time this enables <strong>subword regularization</strong>: sample a different tokenization each epoch as a form of data augmentation. Kudo (2018), who introduced both Unigram and this trick, reported better translation quality with it, especially on small and out-of-domain datasets. BPE-trained models do not get that affordance without bolting on something like BPE-dropout.</p>
+<p>SentencePiece, despite the name, is not an algorithm. It is a library that implements both BPE and Unigram and operates on raw text, treating the space as just another symbol, so it needs no whitespace pre-tokenization. The “no pre-tokenization” part is what makes SentencePiece the default for multilingual models — languages like Chinese and Japanese do not put spaces between words, so any tokenizer that requires whitespace splitting fails on them out of the gate.</p>
+<h2>Where this breaks: numbers, code, and non-Latin scripts</h2>
+<p>The interesting failure modes show up in the gap between what the tokenizer’s training corpus contained and what users later type at inference time.</p>
+<p><strong>Numbers.</strong> GPT-2-style tokenizers do something quietly absurd with integers. In the middle of a sentence, GPT-2 reads 436 as one token. It reads 437 as two: 4 + 37. The number 1234 is 12 + 34. The model has to learn that 436 + 1 = 437 using token sequences that hide the place-value structure.</p>
+<figure>
+    <img src="/writing/byte-pair-encoding/tokens-per-integer.webp" width="1350" height="825" loading="lazy" alt="Two charts of tokens per integer from 0 to 999. With GPT-2, every integer up to 361 is one token, then the count jumps erratically between one and two. With one token per digit, the count steps cleanly from 1 to 2 to 3.">
+</figure>
+<pre tabindex="0"><code># GPT-2's real tokenizer vs one token per digit
+import matplotlib.pyplot as plt
+import numpy as np
+import tiktoken
+
+gpt2 = tiktoken.get_encoding("gpt2")
+numbers = np.arange(1000)
+bpe_counts = [len(gpt2.encode(f" {n}")) for n in numbers]  # leading space, as in running text
+digit_split = [len(str(n)) for n in numbers]
+
+fig, axes = plt.subplots(2, 1, figsize=(9, 5.5), sharex=True)
+axes[0].step(numbers, bpe_counts, where="mid"); axes[0].set_title("GPT-2")
+axes[1].step(numbers, digit_split, where="mid"); axes[1].set_title("One token per digit")
+plt.savefig("number-tokenization.png", dpi=150)</code></pre>
+<p>The top panel is GPT-2’s actual tokenizer. Of the first thousand integers, 505 are a single token and 495 split in two, and past 361 which is which depends only on what its training text happened to repeat. The bottom panel is what Llama and Llama 2 enforce: every digit gets its own token. Llama 3 and cl100k_base sit in between, cutting numbers into groups of up to three digits. How much of the arithmetic improvement since GPT-3 comes from this is hard to isolate, because data and scale changed too. But the grouping does matter: Singh and Strouse (2024) found that making GPT-3.5 and GPT-4 group digits from the right instead of the left improved their arithmetic.</p>
+<p><strong>Code.</strong> A tokenizer trained on a code-heavy corpus learns def, return, import, the space-prefixed for keyword, four-space indents, and common variable name patterns as single tokens. A tokenizer trained mostly on prose chops the same Python file into far more pieces, starting with the indentation. Two models with identical architectures, identical training data on the LLM side, identical compute, will perform differently on code completion if their tokenizers are different. This is why Codex added tokens for runs of whitespace to GPT-3’s tokenizer, and why StarCoder and DeepSeek-Coder trained their own.</p>
+<p><strong>Non-Latin scripts.</strong> Languages whose scripts were not well-represented in the tokenizer’s training corpus fragment hard at inference. A Korean syllable is three bytes in UTF-8, so a tokenizer that never learned it spends three tokens on it. Llama 2’s 32K vocabulary has a token for only 111 of the 11,172 possible syllables, and spells out the rest byte by byte. cl100k_base does better because it learned the common ones: on a short Korean sample it averaged about 1.4 tokens per syllable. For the user, that means effective context window is smaller, per-token inference cost is higher in real terms, and the model has fewer atoms to compose meaning with — which empirically correlates with worse performance on the language. This is one of the largest factors in the gap between LLM performance on English and performance on non-English languages that the architecture papers tend to gloss over.</p>
+<h2>What an interviewer actually asks</h2>
+<p>There is a specific kind of tokenization question that separates candidates who memorized “BPE merges the most frequent pair” from candidates who actually understand the algorithm. The pattern goes something like: “GPT-3 struggled with three-digit arithmetic. Llama 2 was significantly better. Architecture-wise the two models are quite similar. What changed?”</p>
+<p>The weak answer stops at scale, training data, and RLHF. All of those changed, and they matter. The strong answer also reaches for the tokenizer — specifically, how each model represents integers as token sequences. From there, it derives the consequence: place-value reasoning is harder to learn when the same digit position is sometimes one token and sometimes part of a larger token. The interviewer wants to see you reach for the tokenizer because most candidates do not.</p>
+<p>Other recurring shapes for this question:</p>
+<p>“Why does the same model perform worse on Japanese than English? Do not say data — assume the training data was balanced.”</p>
+<p>“Your code-completion model is splitting <code>for i in range</code> into 12 tokens. What is the fix?”</p>
+<p>“You are shrinking your model’s vocab from 50K to 32K. What happens to the embedding parameters? What happens to inference throughput? What happens to the context window in tokens?”</p>
+<p>None of these questions have a single right answer. They all start with the tokenizer and reason forward. This is the kind of thing I built <a href="https://liminalml.com/">liminalml.com</a> around — a structured, non-skippable path through 157+ ML and SWE interview topics that drills the layers most tutorials gloss over, against the candidate’s own resume. Tokenization is one full 6-stage session in the ML track. So is the KV cache. So is positional encoding. They are the topics interviewers reach for when they want to find out whether someone has actually built a model or just read about one.</p>
+<p><a class="fl-link" href="https://liminalml.com/">Try LiminalML.com</a></p>
+<h2>What is next</h2>
+<p>The next post in this series moves up one layer: the embedding lookup. Specifically — what does the model actually learn to put into the embedding for token id 0, given that token id 0 is the exclamation mark in GPT-2 and the unknown-token marker in Llama 2? How does input embedding initialization interact with the tokenizer’s vocabulary? And why do some models tie input and output embeddings while others do not?</p>
+<p>The code in this post all runs on a laptop. The BPE implementation needs only the standard library, and the figure scripts add NumPy, Matplotlib, and tiktoken. The whole point of writing it from scratch was to show that the algorithm fits in one screen of Python, and that the difficulty of understanding modern LLMs is not in the tokenizer’s complexity but in the cascade of consequences a frozen vocabulary has on every layer downstream.</p>
+<p class="es-fix">Corrected <time datetime="2026-12-18">December 18, 2026</time>. The integer chart now uses GPT-2’s real tokenizer instead of a simulation. The token counts for Japanese and Korean, the Unigram objective, and the notes on SentencePiece, T5 and the code models are also fixed.</p>
+            </div>
+            <p class="es-back"><a class="fl-link" href="/writing/">All writing</a></p>
+        </div>
+        </article>
+
+        <footer class="fl-plate fl-close" data-frame="0.5 0.5 0.96 0.8 0.5" data-scenes="attention kv">
+            <a class="fl-hello fl-reveal" href="mailto:oliver.t.perrin@gmail.com">Say hello</a>
+            <div class="fl-close-row fl-reveal" style="--d:2">
+                <nav aria-label="Elsewhere"><a href="https://github.com/OliverPerrin">GitHub</a><a href="https://www.linkedin.com/in/oliverperrin/">LinkedIn</a></nav>
+                <span>© 2026 Oliver Perrin</span>
+            </div>
+        </footer>
+    </main>
+    <button type="button" class="fl-pause" aria-pressed="false">Pause</button>
+    <div class="fl-caption is-hidden" aria-hidden="true"></div>
+</body>
+</html>

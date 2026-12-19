@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    <title>Why I Scrapped BERT Mid-Project and Built a FLAN-T5 Hybrid Instead | Oliver Perrin</title>
+    <meta name="description" content="Why a multi-task reading assistant built on BERT became a from-scratch encoder-decoder loaded with FLAN-T5 weights.">
+    <meta name="author" content="Oliver Perrin">
+    <link rel="canonical" href="https://oliverperrin.com/writing/why-i-scrapped-bert/">
+    <meta property="og:title" content="Why I Scrapped BERT Mid-Project and Built a FLAN-T5 Hybrid Instead">
+    <meta property="og:description" content="Why a multi-task reading assistant built on BERT became a from-scratch encoder-decoder loaded with FLAN-T5 weights.">
+    <meta property="og:url" content="https://oliverperrin.com/writing/why-i-scrapped-bert/">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://oliverperrin.com/assets/og-overlook.png?v=3">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta property="article:published_time" content="2026-03-16T02:12:37.930Z">
+    <meta property="article:modified_time" content="2026-12-18">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "Why I Scrapped BERT Mid-Project and Built a FLAN-T5 Hybrid Instead",
+        "description": "Why a multi-task reading assistant built on BERT became a from-scratch encoder-decoder loaded with FLAN-T5 weights.",
+        "datePublished": "2026-03-16T02:12:37.930Z",
+        "dateModified": "2026-12-18",
+        "url": "https://oliverperrin.com/writing/why-i-scrapped-bert/",
+        "author": {
+            "@type": "Person",
+            "name": "Oliver Perrin",
+            "url": "https://oliverperrin.com"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/assets/ml-atmosphere.css">
+    <link rel="stylesheet" href="/assets/pages.css">
+    <link rel="stylesheet" href="/assets/writing.css">
+    <script src="/app.js" defer></script>
+    <script src="/assets/ml-atmosphere.js" defer></script>
+    <script src="/assets/frame-ui.js" defer></script>
+</head>
+<body class="frame-page pg-essay">
+    <canvas class="fl-canvas" aria-hidden="true"></canvas>
+    <div class="fl-fallback" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <a class="wordmark" href="/">Oliver Perrin</a>
+        <span class="header-location">Charlotte, North Carolina</span>
+        <details class="site-index">
+            <summary>Menu <span aria-hidden="true" class="menu-mark"></span></summary>
+            <nav aria-label="Site navigation">
+                <a href="/index.html#work">Work</a>
+                <a href="/writing/">Writing</a>
+                <a href="/about.html">About</a>
+                <a href="/projects.html">Projects</a>
+                <a href="/experience.html">Experience</a>
+                <a href="/contact.html">Contact</a>
+            </nav>
+        </details>
+    </header>
+    <main id="main">
+        <article>
+        <header class="fl-plate es-hero" data-scenes="mtl merge" data-frame="0.8 0.5 0.29 0.6 1" data-frame-medium="0.82 0.5 0.26 0.46 1">
+            <a class="fl-label fl-reveal" href="/writing/">Writing</a>
+            <h1 class="es-title fl-reveal" style="--d:1">Why I Scrapped BERT Mid-Project and Built a FLAN-T5 Hybrid Instead</h1>
+            <p class="fl-note fl-reveal" style="--d:2">Hard Parameter Sharing, Soft Failures · <span class="es-nowrap">Part 1 of 6</span><br><time datetime="2026-03-16T02:12:37.930Z">March 15, 2026</time></p>
+        </header>
+
+        <div class="fl-plate es-plate" data-scenes="mtl merge" data-frame="0.775 0.5 0.35 0.7 0.6" data-frame-medium="0.84 0.5 0.22 0.32 0.6">
+            <div class="es-body">
+<p>The original idea had nothing to do with research.</p>
+<p>I wanted to build something that helped readers find books and articles they’d actually like — not by genre tags or star ratings, but by understanding the content. Summarize it, detect the emotional register, group it by topic. A kind of intelligent reading assistant for people who didn’t want to spend twenty minutes deciding what to read next.</p>
+<p>The plan was to build a transformer from scratch. I had just finished reading <em>Attention Is All You Need</em> — the 2017 Vaswani et al. paper that introduced the architecture — and that seemed like the right starting point. Not fine-tune something. Not wrap an API. Build one.</p>
+<p>What followed was several months of the project breaking, pivoting, and becoming something I didn’t plan but am more proud of than what I originally had in mind.</p>
+<h2>The base transformer</h2>
+<p>I implemented the Vaswani architecture as a set of standalone modules. Multi-head attention. Feed-forward networks. Layer normalization. Sinusoidal positional encodings. Encoder and decoder stacks. The goal throughout was legibility — every component had to be understandable in isolation, with no abstractions hiding what was actually happening at the tensor level.</p>
+<p>Once the base transformer was working, the multi-task structure was obvious. Three tasks — summarization, emotion detection, topic classification — sharing a single encoder, with task-specific heads branching off at the end. One forward pass per input, shared representations. This is called hard parameter sharing, and it made sense both architecturally and practically: training one model is easier than training three.</p>
+<p>The data at this point was books and news articles. The summarization target was whatever I could get — mostly paragraph-level text, which the model would compress into shorter outputs. Emotion detection used GoEmotions, a 28-label dataset from Reddit comments. Topic classification pulled from 20 Newsgroups and Project Gutenberg subject metadata.</p>
+<p>It ran. The architecture was clean. The next step was to add a pre-trained backbone so I wasn’t starting from random weights, and BERT was the obvious choice — widely used, well-documented, strong classification performance.</p>
+<h2>The BERT attempt</h2>
+<p>BERT is an encoder-only model. It doesn’t generate text — it produces rich contextual representations of input sequences, which you can then project to class labels. For topic classification and emotion detection, that’s exactly what you need. The plan was to use BERT’s encoder as the shared backbone, attach the task-specific heads, and fine-tune jointly.</p>
+<p>The problems started during training setup.</p>
+<p>Gradient checkpointing — a memory optimization that trades compute for memory by recomputing intermediate activations during the backward pass rather than storing them — was not playing nicely with my gradient accumulation setup. Gradient accumulation lets you simulate a larger batch size by accumulating gradients over multiple smaller batches before doing a weight update. Both techniques are standard; getting them to work together correctly in a custom multi-task loop with mixed precision training is not straightforward. The gradients were coming out wrong. Loss curves that should have been smooth were erratic. Certain combinations of settings that should have been equivalent produced different results.</p>
+<p>I spent a meaningful amount of time debugging this. Some of it I fixed. Some of it I got around with workarounds I wasn’t confident in. But the deeper problem was becoming harder to ignore: even if I got BERT working cleanly, what I was building was going to be limited in a way that mattered.</p>
+<p>BERT cannot generate text. It has no decoder. That means for the summarization task — which was the core of the original idea, the thing that would make the reading assistant actually useful — I would need a separate generative model running alongside it. Two models, two inference paths, more complexity, worse user experience in the Gradio demo I was building. And BERT’s architecture, while strong for classification, was from 2018. The field had moved considerably since then.</p>
+<h2>The modernization decision</h2>
+<p>I started researching what a more current approach would look like. Not just “newer BERT variants” but architecturally different approaches — models designed for both understanding and generation in a single framework.</p>
+<p>T5 was the answer. Google’s 2020 “text-to-text transfer transformer” frames every NLP task as a sequence-to-sequence problem. The same encoder-decoder structure I had already built from scratch, but with several years of architectural improvements baked in, pre-trained at scale, and available in an instruction-tuned variant called FLAN-T5 that had been fine-tuned on over 1,800 diverse tasks.</p>
+<p>The architectural improvements over vanilla Vaswani were concrete:</p>
+<p><strong>Pre-LN instead of Post-LN.</strong> The original Transformer applies layer normalization after each residual connection. T5 moves it before — a change that significantly improves training stability for deep networks, because it prevents large residual outputs from destabilizing normalization early in training.</p>
+<p><strong>RMSNorm instead of LayerNorm.</strong> T5 replaces standard Layer Normalization with Root Mean Square Normalization, which drops the mean-centering step. Computationally cheaper, empirically equivalent, no bias term.</p>
+<p><strong>Relative position bias instead of sinusoidal embeddings.</strong> Rather than adding positional information to token embeddings, T5 encodes position as a learned bias on attention scores — a number that depends on the relative distance between query and key positions. More principled, better for variable-length inputs.</p>
+<p><strong>Gated feed-forward networks.</strong> FLAN-T5 is built on the later T5 v1.1, which uses a three-matrix FFN with GELU gating instead of the standard two-matrix version. More expressive capacity without proportional parameter growth.</p>
+<p>These weren’t just aesthetic improvements. Each one addressed a real limitation of the 2017 architecture. And FLAN-T5-base, at about 248M parameters, was small enough to train on a consumer GPU.</p>
+<p>The decision became clear: modify the custom architecture to match T5’s design, then load FLAN-T5 pre-trained weights into it. Keep the transparency of the from-scratch implementation. Get the linguistic knowledge of large-scale pre-training for free.</p>
+<h2>Making the weights transfer work</h2>
+<p>Loading pre-trained weights into a custom architecture requires an explicit mapping between the two parameter naming conventions. HuggingFace’s T5 uses names inherited from the original implementation — <code>SelfAttention.q</code>, <code>DenseReluDense.wi_0</code>, <code>relative_attention_bias</code>. My custom implementation named things by what they actually were — <code>W_Q</code>, <code>linear_gate</code>, <code>relative_pos_bias</code>.</p>
+<p>I wrote a factory module that maps every parameter explicitly:</p>
+<figure>
+    <img src="/writing/why-i-scrapped-bert/weight-mapping.webp" width="1028" height="544" loading="lazy" alt="Table mapping FLAN-T5 parameters to LexiMind parameters: shared to encoder.embedding; SelfAttention q, k, v and o to self_attn W_Q, W_K, W_V and W_O; layer_norm to norm; DenseReluDense wi_0 to ffn.linear_gate, wi_1 to ffn.linear1 and wo to ffn.linear2; lm_head to decoder.output_projection.">
+</figure>
+<p>Every row in that table is a piece of understanding. You cannot write a weight mapping for parameters you don’t understand. The process of building it forced a precise accounting of every component in both architectures — what it does, where it sits in the computation graph, what shape its tensors are.</p>
+<p>This is what <code>from_pretrained()</code> hides. When you call it on a HuggingFace model, weights transfer silently and correctly, and you never have to think about any of this. That’s useful for shipping fast. It’s less useful when something breaks in training and you need to understand why.</p>
+<h2>When the data became the problem</h2>
+<p>With the architecture stable and training running cleanly, I started evaluating outputs in the Gradio demo — a public interface on HuggingFace Spaces designed for non-technical users who just want to find something to read.</p>
+<p>The summarization results were poor in a specific way: the model was summarizing <em>passages</em>, not <em>books</em>. Given a chunk of text from a novel, it would compress it into a shorter version of the same chunk. Grammatically fine. Completely useless as a reading recommendation tool. Nobody wants to read a compressed excerpt — they want to know what the book is about.</p>
+<p>This was a data problem, not a model problem. The training targets needed to be back-cover style descriptions, not extractive compressions.</p>
+<p>That realization drove several changes simultaneously. News articles dropped out of scope — the summarization format didn’t fit. Academic papers came in — arXiv paper bodies paired with their abstracts gave exactly the structure I needed: long source, concise descriptive target. For books, I matched Project Gutenberg full texts with Goodreads descriptions via title and author metadata, using the back-cover blurb as the training target. BookSum provided additional literary summarization data.</p>
+<p>The domain shift also exposed the 11:1 imbalance problem: arXiv had roughly 45,000 usable pairs, while the literary data came to around 4,000. The encoder ended up disproportionately shaped by academic text, which shows up clearly in per-domain evaluation — academic summarization significantly outperforms literary. That’s a known limitation and a documented direction for future work.</p>
+<figure>
+    <img src="/writing/why-i-scrapped-bert/leximind-architecture.webp" width="796" height="722" loading="lazy" alt="LexiMind architecture. Input text passes through a SentencePiece tokenizer, a shared embedding and a 12-block Pre-LN encoder, which feeds a 12-block decoder with a weight-tied LM head for summaries, an attention-pooled MLP for 28 emotions, and a mean-pooled linear head for 7 topics.">
+    <figcaption>Final LexiMind architecture: one shared encoder serving three task-specific heads, one generative and two discriminative. The LM head is drawn as weight-tied, but as in FLAN-T5 it has its own weights.</figcaption>
+</figure>
+<h2>What this series covers</h2>
+<p>The project ended up somewhere more interesting than I planned: a 272M parameter encoder-decoder (FLAN-T5-base plus a separate copy of the embedding table for the decoder) trained on three tasks at once, built on a custom Transformer implementation that loads FLAN-T5 weights through an explicit mapping layer, trained on a consumer GPU in about nine hours, with a public demo that non-technical users can actually use.</p>
+<p>The next five posts go deep on each piece:</p>
+<p><strong>Post 2</strong> covers Pre-LN, RMSNorm, and why normalization placement has an outsized effect on training stability — and what would have gone wrong if I’d left the vanilla Vaswani normalization in place.</p>
+<p><strong>Post 3</strong> is about T5’s missing 1/√dₖ scaling factor: what it was doing in the original architecture, where T5 moved it, and why the relative position bias isn’t its replacement.</p>
+<p><strong>Post 4</strong> covers relative position bias in full: why encoding position in attention scores rather than token embeddings is more principled, and an implementation detail that most descriptions skip entirely.</p>
+<p><strong>Post 5</strong> is the multi-task learning story: why naive joint training quietly degraded emotion detection, and how two targeted interventions fixed it and produced a 77% F1 improvement.</p>
+<p><strong>Post 6</strong> closes with the trade-off behind the design: how an encoder-only BERT scores on the same classification tasks, what that gap does and doesn’t show, and what the decoder buys.</p>
+<p>All code, trained weights, and datasets are publicly available: <a href="https://github.com/OliverPerrin/LexiMind">github.com/OliverPerrin/LexiMind</a></p>
+<p>The Gradio demo mentioned, via the HuggingFace space:</p>
+<p><a href="https://huggingface.co/spaces/OliverPerrin/LexiMind">huggingface.co/spaces/OliverPerrin/LexiMind</a></p>
+<p class="es-fix">Corrected <time datetime="2026-12-18">December 18, 2026</time>. The parameter counts are fixed: FLAN-T5-base has about 248M, and LexiMind’s 272M includes a second embedding table. The summaries of Posts 3, 5 and 6 match the corrected versions.</p>
+            </div>
+            <nav class="es-series" aria-label="Series">
+                <p class="fl-note">Hard Parameter Sharing, Soft Failures · <span class="es-nowrap">Part 1 of 6</span></p>
+                <a rel="next" href="/writing/pre-ln-rmsnorm/"><span>Next</span>Pre-LN, RMSNorm, and Why Normalization Placement Matters More Than You Think</a>
+                <p>Code: <a href="https://github.com/OliverPerrin/LexiMind">github.com/OliverPerrin/LexiMind</a></p>
+            </nav>
+            <p class="es-back"><a class="fl-link" href="/writing/">All writing</a></p>
+        </div>
+        </article>
+
+        <footer class="fl-plate fl-close" data-frame="0.5 0.5 0.96 0.8 0.5" data-scenes="mtl merge">
+            <a class="fl-hello fl-reveal" href="mailto:oliver.t.perrin@gmail.com">Say hello</a>
+            <div class="fl-close-row fl-reveal" style="--d:2">
+                <nav aria-label="Elsewhere"><a href="https://github.com/OliverPerrin">GitHub</a><a href="https://www.linkedin.com/in/oliverperrin/">LinkedIn</a></nav>
+                <span>© 2026 Oliver Perrin</span>
+            </div>
+        </footer>
+    </main>
+    <button type="button" class="fl-pause" aria-pressed="false">Pause</button>
+    <div class="fl-caption is-hidden" aria-hidden="true"></div>
+</body>
+</html>

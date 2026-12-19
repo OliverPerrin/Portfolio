@@ -23,6 +23,7 @@ Then open [http://localhost:8000](http://localhost:8000).
 - `projects.html` — Projects
 - `experience.html` — Experience
 - `contact.html` — Contact
+- `writing/` — Essays, one folder per essay with its images (styles in `assets/writing.css`; equations are pre-rendered with KaTeX)
 
 The site is built with vanilla HTML, CSS, and JavaScript. The homepage lazily loads LiminalML’s self-contained Studio runtime for the interactive LoRA, RoPE, and KV-cache scenes; see `assets/README.md` for source provenance. No build step or remote model service is required.
 

@@ -20,4 +20,36 @@
     <loc>https://oliverperrin.com/contact</loc>
     <lastmod>2026-10-26</lastmod>
   </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/byte-pair-encoding/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/one-model-three-tasks/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/why-multi-task-learning-fails/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/relative-position-bias/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/attention-without-scaling/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/pre-ln-rmsnorm/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+  <url>
+    <loc>https://oliverperrin.com/writing/why-i-scrapped-bert/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
 </urlset>

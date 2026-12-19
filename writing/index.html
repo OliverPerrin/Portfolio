@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    <title>Writing | Oliver Perrin</title>
+    <meta name="description" content="Essays by Oliver Perrin on tokenization, attention, normalization, position encoding, and multi-task learning.">
+    <meta name="author" content="Oliver Perrin">
+    <link rel="canonical" href="https://oliverperrin.com/writing/">
+    <meta property="og:title" content="Writing">
+    <meta property="og:description" content="Essays by Oliver Perrin on tokenization, attention, normalization, position encoding, and multi-task learning.">
+    <meta property="og:url" content="https://oliverperrin.com/writing/">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://oliverperrin.com/assets/og-overlook.png?v=3">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/assets/ml-atmosphere.css">
+    <link rel="stylesheet" href="/assets/pages.css">
+    <link rel="stylesheet" href="/assets/writing.css">
+    <script src="/app.js" defer></script>
+    <script src="/assets/ml-atmosphere.js" defer></script>
+    <script src="/assets/frame-ui.js" defer></script>
+</head>
+<body class="frame-page pg-writing">
+    <canvas class="fl-canvas" aria-hidden="true"></canvas>
+    <div class="fl-fallback" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <a class="wordmark" href="/">Oliver Perrin</a>
+        <span class="header-location">Charlotte, North Carolina</span>
+        <details class="site-index">
+            <summary>Menu <span aria-hidden="true" class="menu-mark"></span></summary>
+            <nav aria-label="Site navigation">
+                <a href="/index.html#work">Work</a>
+                <a href="/writing/">Writing</a>
+                <a href="/about.html">About</a>
+                <a href="/projects.html">Projects</a>
+                <a href="/experience.html">Experience</a>
+                <a href="/contact.html">Contact</a>
+            </nav>
+        </details>
+    </header>
+    <main id="main">
+        <section data-scenes="attention rope kv" class="fl-plate pg-plate" aria-labelledby="writing-title" data-frame="0.76 0.5 0.36 0.62 1" data-frame-medium="0.76 0.36 0.4 0.42 1">
+            <span class="fl-label fl-reveal" data-decode>Writing</span>
+            <h1 id="writing-title" class="pg-display fl-reveal" style="--d:1" data-decode>Essays</h1>
+            <div class="pg-sub"><p class="fl-reveal" style="--d:2">Implementation notes, explanations, and things I learned the hard way.</p></div>
+        </section>
+
+        <section class="fl-plate fl-list-plate" aria-label="All essays" data-frame="0.775 0.5 0.35 0.7 0.8" data-frame-medium="0.84 0.5 0.22 0.32 0.8" data-scenes="mtl merge attention">
+            <div class="fl-wrap">
+                <div class="fl-articles">
+                    <a class="fl-reveal" style="--d:0" href="/writing/byte-pair-encoding/"><span>Tokenization</span><h3>Byte Pair Encoding From Scratch and the Tradeoffs the Tutorials Skip</h3><span><time datetime="2026-05-15T01:01:42.350Z">May 14, 2026</time></span></a>
+                </div>
+                <div class="fl-list-head es-series-head"><h2 class="fl-title fl-reveal" style="--d:1">Hard Parameter Sharing, Soft Failures</h2><p class="fl-reveal" style="--d:1">Building and breaking a multi-task transformer, in six parts.</p></div>
+                <div class="fl-articles">
+                    <a class="fl-reveal" style="--d:2" href="/writing/why-i-scrapped-bert/"><span>Part 1</span><h3>Why I Scrapped BERT Mid-Project and Built a FLAN-T5 Hybrid Instead</h3><span><time datetime="2026-03-16T02:12:37.930Z">Mar 15, 2026</time></span></a>
+                    <a class="fl-reveal" style="--d:3" href="/writing/pre-ln-rmsnorm/"><span>Part 2</span><h3>Pre-LN, RMSNorm, and Why Normalization Placement Matters More Than You Think</h3><span><time datetime="2026-03-16T19:48:29.481Z">Mar 16, 2026</time></span></a>
+                    <a class="fl-reveal" style="--d:4" href="/writing/attention-without-scaling/"><span>Part 3</span><h3>Attention Without 1/√dk: What T5 Changed and Why It Still Works</h3><span><time datetime="2026-03-17T19:31:44.891Z">Mar 17, 2026</time></span></a>
+                    <a class="fl-reveal" style="--d:5" href="/writing/relative-position-bias/"><span>Part 4</span><h3>Relative Position Bias: The Detail Most Transformer Tutorials Skip</h3><span><time datetime="2026-03-18T14:35:28.446Z">Mar 18, 2026</time></span></a>
+                    <a class="fl-reveal" style="--d:6" href="/writing/why-multi-task-learning-fails/"><span>Part 5</span><h3>Why Multi-Task Learning Quietly Fails (And Two Fixes That Actually Work)</h3><span><time datetime="2026-03-20T19:06:25.236Z">Mar 20, 2026</time></span></a>
+                    <a class="fl-reveal" style="--d:7" href="/writing/one-model-three-tasks/"><span>Part 6</span><h3>One Model, Three Tasks, One Unavoidable Cost</h3><span><time datetime="2026-03-23T12:04:01.387Z">Mar 23, 2026</time></span></a>
+                </div>
+            </div>
+        </section>
+
+        <footer class="fl-plate fl-close" data-frame="0.5 0.5 0.96 0.8 0.5" data-scenes="ridge attention">
+            <a class="fl-hello fl-reveal" href="mailto:oliver.t.perrin@gmail.com">Say hello</a>
+            <div class="fl-close-row fl-reveal" style="--d:2">
+                <nav aria-label="Elsewhere"><a href="https://github.com/OliverPerrin">GitHub</a><a href="https://www.linkedin.com/in/oliverperrin/">LinkedIn</a></nav>
+                <span>© 2026 Oliver Perrin</span>
+            </div>
+        </footer>
+    </main>
+    <button type="button" class="fl-pause" aria-pressed="false">Pause</button>
+    <div class="fl-caption is-hidden" aria-hidden="true"></div>
+</body>
+</html>

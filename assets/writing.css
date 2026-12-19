@@ -1,0 +1,73 @@
+/* Writing: the index and the essays, in the frame language. Builds on ml-atmosphere.css and pages.css. */
+
+/* ---------- Index ---------- */
+/* Text keeps to the left half, leaving the right for a full-size frame. */
+.pg-writing .fl-wrap { width: min(50vw, 760px); }
+.pg-writing .fl-list-head { flex-direction: column; align-items: flex-start; gap: 12px; }
+.es-series-head { margin: 72px 0 26px; }
+.es-series-head .fl-title { font-size: clamp(1.7rem, 2.8vw, 2.5rem); margin: 0; }
+.fl-articles time { white-space: nowrap; }
+
+/* ---------- Essay opening ---------- */
+.es-hero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 88vh; }
+.es-hero .fl-label { transition: color .3s; }
+.es-hero .fl-label:hover { color: var(--paper); }
+.es-title { font-family: var(--display); font-size: clamp(2.5rem, 4.6vw, 5rem); font-weight: 500; letter-spacing: -.035em; line-height: 1; max-width: 54vw; text-wrap: balance; color: var(--paper); margin-bottom: 28px; }
+.es-hero .es-sub { max-width: min(32rem, 50vw); font-size: 1.15rem; line-height: 1.6; margin-top: 10px; }
+.es-nowrap { white-space: nowrap; }
+
+/* ---------- Essay text ---------- */
+.es-plate { padding-top: 8vh; }
+.es-body, .es-series, .es-back { max-width: min(44rem, 50vw); }
+.es-body { overflow-wrap: break-word; }
+.es-body p, .es-body li { font-size: 1.14rem; line-height: 1.78; color: #dcd8d0; }
+.es-body p { margin-bottom: 1.35em; }
+.es-body :is(sub, sup) { line-height: 0; }
+.es-body a:not(.fl-link) { color: var(--paper); border-bottom: 1px solid var(--accent); }
+.es-body strong { color: var(--paper); font-weight: 600; }
+.es-body h2 { font-family: var(--display); font-size: clamp(1.8rem, 2.6vw, 2.3rem); font-weight: 500; letter-spacing: -.025em; line-height: 1.15; margin: 2em 0 .7em; text-wrap: balance; }
+.es-body h3 { font-size: 1.25rem; font-weight: 500; letter-spacing: -.015em; line-height: 1.4; margin: 2em 0 .7em; }
+.es-body :is(ol, ul) { margin: 0 0 1.5em 1.5em; }
+.es-body li { padding-left: .35em; margin-bottom: .6em; }
+.es-body li::marker { color: var(--accent); }
+.es-body li p { margin: 0; }
+.es-body blockquote { margin: 0 0 1.6em; padding-left: 1.5em; border-left: 1px solid var(--accent); }
+.es-body blockquote p { margin: 0; color: var(--paper); }
+.es-body hr { width: 4rem; height: 1px; border: 0; background: var(--rule); margin: 2.4em 0; }
+.es-body code { font-family: var(--mono); font-size: .84em; background: rgba(235,218,190,.07); border: 0; padding: .15em .4em; }
+.es-body pre { margin: 0 0 1.8em; padding: 20px 22px; border: 1px solid var(--rule); background: #0b0a0b; overflow-x: auto; line-height: 1.65; }
+.es-body pre code { font-size: .86rem; background: none; padding: 0; white-space: pre; overflow-wrap: normal; }
+
+.es-body .es-fix { margin: 3em 0 0; padding-top: 1.2em; border-top: 1px solid var(--rule); font: .78rem/1.7 var(--mono); color: var(--quiet); }
+
+/* The figures were drawn on white, so each keeps a white mount. */
+.es-body figure { margin: 2em 0; }
+.es-body figure img { display: block; box-sizing: content-box; max-width: calc(100% - 36px); height: auto; padding: 18px; background: #fff; }
+.es-body figcaption { margin-top: 12px; font: .78rem/1.6 var(--mono); color: var(--quiet); }
+.es-math { margin: 1.6em 0; padding: 4px 0; overflow-x: auto; overflow-y: hidden; color: var(--paper); }
+.es-math .katex-display { margin: 0; }
+
+/* ---------- Series links ---------- */
+.es-series { margin-top: 72px; border-top: 1px solid var(--rule); padding-top: 24px; }
+.es-series > a { display: grid; grid-template-columns: 110px 1fr; gap: 20px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--rule); font-size: 1.15rem; line-height: 1.4; }
+.es-series > a span { font-size: .74rem; color: var(--quiet); }
+.es-series > a:hover { color: var(--accent); }
+.es-series > p:last-child { margin: 22px 0 0; font-size: .94rem; }
+.es-back { margin-top: 36px; }
+
+@media (max-width: 1100px) {
+    .pg-writing .fl-wrap { width: 62vw; }
+    .es-body, .es-series, .es-back { max-width: 62vw; }
+}
+@media (max-width: 720px) {
+    .es-hero { justify-content: center; padding-top: max(84px, 14svh); }
+    .es-hero .fl-mobile-window { align-self: stretch; }
+    .es-title { max-width: none; font-size: clamp(2.2rem, 10vw, 3.2rem); }
+    .es-hero .es-sub { max-width: none; }
+    .pg-writing .fl-wrap { width: 100%; }
+    .es-body, .es-series, .es-back { max-width: none; }
+    .es-body p, .es-body li { font-size: 1.1rem; line-height: 1.72; }
+    .es-body pre { padding: 16px; }
+    .es-body figure img { padding: 10px; max-width: calc(100% - 20px); }
+    .es-series > a { grid-template-columns: 1fr; gap: 4px; }
+}

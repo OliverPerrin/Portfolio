@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    <title>Relative Position Bias: The Detail Most Transformer Tutorials Skip | Oliver Perrin</title>
+    <meta name="description" content="How T5 encodes position as a learned bias on attention scores, how the buckets are spaced, and the broadcast detail that breaks weight transfer.">
+    <meta name="author" content="Oliver Perrin">
+    <link rel="canonical" href="https://oliverperrin.com/writing/relative-position-bias/">
+    <meta property="og:title" content="Relative Position Bias: The Detail Most Transformer Tutorials Skip">
+    <meta property="og:description" content="How T5 encodes position as a learned bias on attention scores, how the buckets are spaced, and the broadcast detail that breaks weight transfer.">
+    <meta property="og:url" content="https://oliverperrin.com/writing/relative-position-bias/">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://oliverperrin.com/assets/og-overlook.png?v=3">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta property="article:published_time" content="2026-03-18T14:35:28.446Z">
+    <meta property="article:modified_time" content="2026-12-18">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": "Relative Position Bias: The Detail Most Transformer Tutorials Skip",
+        "description": "How T5 encodes position as a learned bias on attention scores, how the buckets are spaced, and the broadcast detail that breaks weight transfer.",
+        "datePublished": "2026-03-18T14:35:28.446Z",
+        "dateModified": "2026-12-18",
+        "url": "https://oliverperrin.com/writing/relative-position-bias/",
+        "author": {
+            "@type": "Person",
+            "name": "Oliver Perrin",
+            "url": "https://oliverperrin.com"
+        }
+    }
+    </script>
+    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/assets/ml-atmosphere.css">
+    <link rel="stylesheet" href="/assets/pages.css">
+    <link rel="stylesheet" href="/assets/katex/katex.css">
+    <link rel="stylesheet" href="/assets/writing.css">
+    <script src="/app.js" defer></script>
+    <script src="/assets/ml-atmosphere.js" defer></script>
+    <script src="/assets/frame-ui.js" defer></script>
+</head>
+<body class="frame-page pg-essay">
+    <canvas class="fl-canvas" aria-hidden="true"></canvas>
+    <div class="fl-fallback" aria-hidden="true"></div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <a class="wordmark" href="/">Oliver Perrin</a>
+        <span class="header-location">Charlotte, North Carolina</span>
+        <details class="site-index">
+            <summary>Menu <span aria-hidden="true" class="menu-mark"></span></summary>
+            <nav aria-label="Site navigation">
+                <a href="/index.html#work">Work</a>
+                <a href="/writing/">Writing</a>
+                <a href="/about.html">About</a>
+                <a href="/projects.html">Projects</a>
+                <a href="/experience.html">Experience</a>
+                <a href="/contact.html">Contact</a>
+            </nav>
+        </details>
+    </header>
+    <main id="main">
+        <article>
+        <header class="fl-plate es-hero" data-scenes="attention rope" data-frame="0.8 0.5 0.29 0.6 1" data-frame-medium="0.82 0.5 0.26 0.46 1">
+            <a class="fl-label fl-reveal" href="/writing/">Writing</a>
+            <h1 class="es-title fl-reveal" style="--d:1">Relative Position Bias: The Detail Most Transformer Tutorials Skip</h1>
+            <p class="fl-note fl-reveal" style="--d:2">Hard Parameter Sharing, Soft Failures · <span class="es-nowrap">Part 4 of 6</span><br><time datetime="2026-03-18T14:35:28.446Z">March 18, 2026</time></p>
+        </header>
+
+        <div class="fl-plate es-plate" data-scenes="attention rope" data-frame="0.775 0.5 0.35 0.7 0.6" data-frame-medium="0.84 0.5 0.22 0.32 0.6">
+            <div class="es-body">
+<p>If you have read any introduction to the Transformer architecture, you have seen sinusoidal positional encodings. The explanation is usually brief: transformers process all tokens in parallel, so unlike RNNs (Recurrent Neural Networks) they have no built-in sense of order. Positional encodings fix this by adding a position-dependent signal to each token embedding before it enters the network. The original Transformer uses a specific pattern of sines and cosines at different frequencies; later models learn these embeddings instead of computing them analytically. Either way, position information enters as an additive offset on the token representation.</p>
+<p>T5 does something structurally different. It does not add position information to token embeddings at all. Instead it adds a learned bias directly to attention scores — this is done inside the attention computation, not before it. This sounds like a small change in where a number gets added. It is not. The two approaches encode fundamentally different assumptions about what positional information is for, and the T5 approach handles several practical problems that additive token embeddings cannot.</p>
+<p>This post is about how relative position bias works, why the design is more principled than it might appear, and one implementation detail that is easy to get wrong and almost never mentioned.</p>
+<h2>The problem with absolute position embeddings</h2>
+<p>Absolute position embeddings — whether sinusoidal or learned — assign a fixed vector to each position index. Token at position 1 gets embedding p₁, token at position 7 gets p₇, and so on. These vectors are added to the token embeddings before the first encoder layer, and that positional signal then travels through the network alongside the semantic content.</p>
+<p>This works, but it has a structural limitation: the position representation is defined per token, not per pair of tokens. Attention, however, is inherently a pairwise operation. When token i attends to token j, what matters for most linguistic relationships is not where i and j are in absolute terms but how far apart they are — whether j is the immediately preceding word, a few words back, or across the sentence. Absolute embeddings can only approximate this pairwise relationship indirectly, by hoping that the network learns to subtract p<sub>i</sub> from p<sub>j</sub> during the attention computation.</p>
+<p>There is also a generalization problem. If your training sequences are at most 512 tokens long, your learned absolute embeddings only cover positions 1 through 512. At inference time, a 600-token input requires extrapolation to positions that were never seen during training. The model has no learned representation for those positions, and performance typically degrades.</p>
+<p>Relative position bias addresses both of these directly.</p>
+<h2>What relative position bias actually does</h2>
+<p>Instead of representing position as a property of individual tokens, T5 represents position as a property of pairs of tokens — specifically, the relationship between a query position and a key position in the attention computation.</p>
+<p>Recall from Post 3 that the T5 attention computation is:</p>
+<div class="es-math"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mtext>head</mtext><mi>i</mi></msub><mo>=</mo><mtext>softmax</mtext><mo stretchy="false">(</mo><msub><mi>Q</mi><mi>i</mi></msub><msubsup><mi>K</mi><mi>i</mi><mi mathvariant="normal">⊤</mi></msubsup><mo>+</mo><msub><mi>B</mi><mtext>rel</mtext></msub><mo stretchy="false">)</mo><mtext> </mtext><msub><mi>V</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\text{head}_i = \text{softmax}(Q_i K_i^\top + B_{\text{rel}})\, V_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord text"><span class="mord">head</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1491em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">softmax</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">Q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">⊤</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">rel</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>The matrix B<sub>rel</sub> has the same shape as QKᵀ — one entry per (query position, key position) pair in the sequence. Each entry B<sub>ij</sub> is looked up from a learned embedding table indexed by the relative distance between positions i and j:</p>
+<div class="es-math"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>B</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mtext>Embedding</mtext><mo stretchy="false">(</mo><mtext>bucket</mtext><mo stretchy="false">(</mo><mi>i</mi><mo>−</mo><mi>j</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">B_{ij} = \text{Embedding}(\text{bucket}(i - j))</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0502em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">Embedding</span></span><span class="mopen">(</span><span class="mord text"><span class="mord">bucket</span></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mclose">))</span></span></span></span></span></div>
+<p>The value i − j is the signed relative offset: positive when j comes before i, negative when j comes after. This offset is mapped to one of 32 discrete buckets before the lookup, which is where the design gets interesting.</p>
+<h2>The bucket spacing mechanism</h2>
+<p>Mapping every possible relative distance to its own learned embedding would require a table with an entry for every signed offset: up to 1,023 of them for a 512-token limit. More importantly, it would require the model to learn a separate representation for “85 tokens apart” and “86 tokens apart,” which are unlikely to have meaningfully different attention patterns for most linguistic phenomena.</p>
+<p>T5 instead uses a non-uniform scheme that compresses the full range into 32 buckets. In the encoder, where a token can attend in both directions, 16 buckets cover keys on one side of the query and 16 cover the other. Within each direction:</p>
+<ul><li><p>Distances 0 through 7: each distance gets its own dedicated bucket. Near-token relationships — the immediately adjacent word, a word two back, a word at the end of a short phrase — are represented with full granularity because they carry the most linguistically significant signal.</p></li><li><p>Distances 8 through 90: seven buckets with logarithmic spacing. They cover 8–11, 12–15, 16–22, 23–31, 32–45, 46–63 and 64–90, so they widen with distance.</p></li><li><p>Distances 91 and up: everything else shares the final bucket. The model represents “very far apart” as a single category.</p></li></ul>
+<p>The intuition is correct and well-motivated. The difference in attention pattern between tokens that are 3 and 4 positions apart is likely to be large and linguistically meaningful — the boundary between a modifier and the word it modifies, or the edge of a short clause. The difference in attention pattern between tokens that are 94 and 95 positions apart is likely to be negligible. The bucket scheme allocates representational capacity proportionally to where distinctions actually matter.</p>
+<p>The decoder’s self-attention only looks backward, so it spends all 32 buckets on one direction. Distances 0 through 15 are exact, 16 through 112 are logarithmic, and 113 and up share the last one. T5’s config lists a maximum distance of 128, but that number sets the spacing. It isn’t where the last bucket starts.</p>
+<p>Each bucket corresponds to one row in a learned embedding table of shape (32, num_heads): a single scalar per bucket, per attention head. This scalar is the bias added to the corresponding attention score. The full bias matrix B<sub>rel</sub> for a sequence of length n is assembled by looking up the bucket for every (i, j) pair, giving an n×n matrix that gets added to QKᵀ before the softmax.</p>
+<h2>Why this handles the extrapolation problem</h2>
+<p>The generalization behavior of relative position bias is substantially better than absolute embeddings for a structural reason: the bias depends only on relative distance, and every large distance shares one bucket.</p>
+<p>With absolute embeddings, a sequence that is longer than anything seen during training contains tokens at positions with no learned representation. The model is extrapolating into an empty part of the embedding space.</p>
+<p>With relative position bias, a longer sequence never needs a bucket the model hasn’t trained. Distances it has seen map where they always did, and anything longer lands in the final bucket, which already covers everything from 91 tokens up in the encoder. It knows what “very far apart” means. It can apply a reasonable bias. The degradation at long contexts is much more graceful.</p>
+<p>This property becomes relevant for LexiMind specifically: source texts are truncated to 512 tokens, but the relative position bias mechanism means the model is not dependent on having seen every absolute position during training — it only needs to have seen the relative distances, which are bounded by 512.</p>
+<h2>The broadcast detail that breaks weight transfer if you miss it</h2>
+<p>Post 3 mentioned this briefly but it deserves a full treatment here, because it is the kind of implementation detail that causes silent failures.</p>
+<p>T5 computes relative position biases only in the first encoder layer and only in the first decoder layer. These biases are then broadcast — reused without modification — across all subsequent layers. A 12-layer T5 encoder has exactly one set of relative position bias weights, not twelve.</p>
+<p>The weight names in the FLAN-T5 checkpoint reflect this:</p>
+<pre tabindex="0"><code>encoder.block.0.layer.0.SelfAttention.relative_attention_bias.weight  # shape: (32, 12)</code></pre>
+<p>That is the only relative position bias weight in the entire encoder. <code>block.0</code> — layer zero. No corresponding entry for <code>block.1</code> through <code>block.11</code>.</p>
+<p>The shape (32, 12) is (num_buckets, num_heads): one scalar bias per bucket per attention head. At each encoder layer, the same (32, 12) table is used to assemble the n×n bias matrix for that layer’s attention computation.</p>
+<p>If you implement your encoder with independent position bias weights per layer — a reasonable default assumption — your weight mapping will correctly load <code>block.0</code>’s bias and have nothing to load for layers 1 through 11. Depending on how you handle unmatched parameters, those layers will either use random biases (if you initialize them independently) or fail loudly (if you check for missing weights). Neither is correct behavior. The right implementation broadcasts the layer-0 bias to all subsequent layers during the forward pass, exactly as the pre-trained model does.</p>
+<p>This is the kind of thing that <code>from_pretrained()</code> handles silently. You call it, the weights load, the model runs, and you never know that all 12 layers are sharing one bias table. Building the weight mapping explicitly in <code>factory.py</code> forced me to discover this — there was a parameter in the pre-trained checkpoint with no target in my architecture until I understood what it was actually supposed to do.</p>
+<h2>Putting it together: what position bias buys over sinusoidal embeddings</h2>
+<p>Three concrete advantages, summarized:</p>
+<p><strong>Pairwise by design.</strong> Relative position bias operates at the level of (query, key) pairs, which is the natural granularity for attention. It does not need to approximate relative relationships from absolute representations.</p>
+<p><strong>Graceful long-context behavior.</strong> Distances beyond the training range map to a known bucket rather than an unknown embedding. The model degrades slowly rather than sharply at long contexts.</p>
+<p><strong>Learned, not fixed.</strong> Sinusoidal embeddings are computed analytically and not updated during training. Relative position biases are trained end-to-end and can adapt to the specific positional structure of the training domain. For LexiMind, this means the position biases are shaped by both literary prose and academic writing — two domains with quite different positional patterns for things like topic shifts and argument structure.</p>
+<p>The cost is a modest increase in complexity: an extra lookup per attention computation, and the broadcast logic that the implementation must handle correctly. For the benefits, this is a reasonable trade, and the underlying idea won. Most modern language models encode relative position inside attention, though usually by other means: RoPE rotates the queries and keys, and ALiBi subtracts a fixed penalty that grows with distance.</p>
+<h2>What comes next</h2>
+<p>Posts 2, 3, and 4 have covered the three architectural departures from the original Vaswani design that touch every forward pass in LexiMind: Pre-LN with RMSNorm, the removal of attention scaling, and relative position bias. The field has largely converged on the first. On the other two it went a different way: most current models keep the 1/√dₖ division and use RoPE for position.</p>
+<p>Post 5 shifts from architecture to training, and to the question that motivated building a multi-task system in the first place: does training on three tasks simultaneously actually help, or does it quietly hurt? The answer turns out to be: both, depending on which task you ask — and fixing the “quietly hurt” part required understanding the architecture well enough to intervene in the right place.</p>
+<p class="es-fix">Corrected <time datetime="2026-12-18">December 18, 2026</time>. The bucket boundaries were wrong. T5 splits its 32 buckets between the two directions in the encoder, and the encoder and decoder use different boundaries. The closing comparison with RoPE and ALiBi is also fixed.</p>
+            </div>
+            <nav class="es-series" aria-label="Series">
+                <p class="fl-note">Hard Parameter Sharing, Soft Failures · <span class="es-nowrap">Part 4 of 6</span></p>
+                <a rel="prev" href="/writing/attention-without-scaling/"><span>Previous</span>Attention Without 1/√dk: What T5 Changed and Why It Still Works</a>
+                <a rel="next" href="/writing/why-multi-task-learning-fails/"><span>Next</span>Why Multi-Task Learning Quietly Fails (And Two Fixes That Actually Work)</a>
+                <p>Code: <a href="https://github.com/OliverPerrin/LexiMind">github.com/OliverPerrin/LexiMind</a></p>
+            </nav>
+            <p class="es-back"><a class="fl-link" href="/writing/">All writing</a></p>
+        </div>
+        </article>
+
+        <footer class="fl-plate fl-close" data-frame="0.5 0.5 0.96 0.8 0.5" data-scenes="attention rope">
+            <a class="fl-hello fl-reveal" href="mailto:oliver.t.perrin@gmail.com">Say hello</a>
+            <div class="fl-close-row fl-reveal" style="--d:2">
+                <nav aria-label="Elsewhere"><a href="https://github.com/OliverPerrin">GitHub</a><a href="https://www.linkedin.com/in/oliverperrin/">LinkedIn</a></nav>
+                <span>© 2026 Oliver Perrin</span>
+            </div>
+        </footer>
+    </main>
+    <button type="button" class="fl-pause" aria-pressed="false">Pause</button>
+    <div class="fl-caption is-hidden" aria-hidden="true"></div>
+</body>
+</html>
