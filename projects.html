@@ -110,17 +110,293 @@
             </article>
         </section>
 
-        <section class="fl-plate pg-plate pj-legacy" aria-labelledby="legacy-title" data-frame="0.875 0.52 0.16 0.62 0.85" data-scenes="optim rl">
-            <div class="pj-head">
-                <div><span class="fl-label fl-reveal">Legacy</span><h2 id="legacy-title" class="pj-name fl-reveal" style="--d:1" data-decode>Earlier project</h2></div>
-                <span class="pg-index fl-reveal" aria-hidden="true">05</span>
-            </div>
-            <div class="pj-ledger fl-reveal" style="--d:2">
-                <article class="pj-row" data-frame-hover>
-                    <div><h3>F1 race predictor</h3><span class="fl-note">2025</span></div>
-                    <p>Random forest and logistic regression models for F1 qualifying, trained on FastF1 data (MAE 1.74 grid positions; 87.4% and 88.5% accuracy for Q3 and top-ten), with a Streamlit dashboard.</p>
-                    <div><div class="fl-links"><a class="fl-link" href="https://f1-race-predictor-oliverperrin.streamlit.app/" target="_blank" rel="noopener">Streamlit demo</a><a class="fl-link" href="https://github.com/OliverPerrin/F1-Race-Predictor" target="_blank" rel="noopener">GitHub</a></div></div>
-                </article>
+        <section class="fl-plate pg-plate" aria-labelledby="legacy-title" data-frame-target=".f1-plot" data-frame-pad="22" data-frame="0.72 0.5 0.4 0.7 0" data-frame-medium="0.5 0.5 0.95 0.86 0" data-scenes="optim rl">
+            <div class="f1-split">
+                <div>
+                    <span class="pg-index fl-reveal" aria-hidden="true">05</span>
+                    <span class="fl-label fl-reveal" style="--d:1">Earlier project, 2025</span>
+                    <h2 id="legacy-title" class="pj-name fl-reveal" style="--d:1" data-decode>F1 race predictor</h2>
+                    <p class="fl-reveal" style="--d:2">Random forest and logistic regression models for Formula 1 qualifying, trained on FastF1 data, with a Streamlit dashboard.</p>
+                    <table class="f1-table fl-reveal" style="--d:3">
+                        <caption class="sr-only">Baseline model results on held-out data, compared with a naive guess</caption>
+                        <thead><tr><th scope="col">Baseline results</th><th scope="col">Model</th><th scope="col">Naive guess</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Average error, places</th><td>1.74</td><td>4.71</td></tr>
+                            <tr><th scope="row">Reaches Q3, accuracy</th><td>87.4%</td><td>50.6%</td></tr>
+                            <tr><th scope="row">Top ten, accuracy</th><td>88.5%</td><td>48.2%</td></tr>
+                        </tbody>
+                    </table>
+                    <p class="f1-note fl-reveal" style="--d:4">Scored on 253 held-out results from 2024 to 2026. The naive guess is the training average for position and the most common training answer for the other two. Inputs include lap times from the same session, so this is analysis after qualifying, not a forecast.</p>
+                    <div class="fl-links fl-reveal" style="--d:5"><a class="fl-link" href="https://f1-race-predictor-oliverperrin.streamlit.app/" target="_blank" rel="noopener">Streamlit demo</a><a class="fl-link" href="https://github.com/OliverPerrin/F1-Race-Predictor" target="_blank" rel="noopener">GitHub</a></div>
+                </div>
+                <figure class="f1-plot fl-reveal" style="--d:2">
+                        <svg viewBox="0 0 400 410" role="img" aria-label="Scatter plot of predicted against actual qualifying position for 253 held-out results. Most dots sit close to the diagonal: 64% are within two places.">
+                        <path class="f1-band" d="M44.0 364.0V333.6L363.6 14.0H394.0V44.4L74.4 364.0Z"/>
+                        <path class="f1-grid" d="M59.2 14V364M44 348.8H394M120.1 14V364M44 287.9H394M196.2 14V364M44 211.8H394M272.3 14V364M44 135.7H394M348.3 14V364M44 59.7H394"/>
+                        <path class="f1-ideal" d="M44.0 364.0L394.0 14.0"/>
+                        <g class="f1-dots">
+                        <circle cx="211.4" cy="161.8" r="4" data-r="Ricciardo, Austrian GP 2024|11|13.3"/>
+                        <circle cx="241.8" cy="179.5" r="4" data-r="Hulkenberg, Azerbaijan GP 2024|13|12.1"/>
+                        <circle cx="165.7" cy="289.3" r="4" data-r="Hadjar, Austrian GP 2026|8|4.9"/>
+                        <circle cx="211.4" cy="162.3" r="4" data-r="Hulkenberg, Chinese GP 2026|11|13.3"/>
+                        <circle cx="165.7" cy="259.2" r="4" data-r="Hadjar, Azerbaijan GP 2025|8|6.9"/>
+                        <circle cx="226.6" cy="165.1" r="4" data-r="Tsunoda, British GP 2025|12|13.1"/>
+                        <circle cx="348.3" cy="86.9" r="4" data-r="Zhou, Japanese GP 2024|20|18.2"/>
+                        <circle cx="257.0" cy="169.4" r="4" data-r="Lawson, Japanese GP 2025|14|12.8"/>
+                        <circle cx="317.9" cy="106.5" r="4" data-r="Ocon, Belgian GP 2026|18|16.9"/>
+                        <circle cx="150.5" cy="297.6" r="4" data-r="Leclerc, Singapore GP 2025|7|4.4"/>
+                        <circle cx="226.6" cy="158.9" r="4" data-r="Gasly, Belgian GP 2024|12|13.5"/>
+                        <circle cx="241.8" cy="169.1" r="4" data-r="Bottas, Qatar GP 2024|13|12.8"/>
+                        <circle cx="272.3" cy="164.7" r="4" data-r="Stroll, Qatar GP 2024|15|13.1"/>
+                        <circle cx="226.6" cy="181.2" r="4" data-r="Tsunoda, Dutch GP 2026|12|12.0"/>
+                        <circle cx="211.4" cy="177.1" r="4" data-r="Bottas, São Paulo GP 2024|11|12.3"/>
+                        <circle cx="59.2" cy="310.7" r="4" data-r="Antonelli, Belgian GP 2026|1|3.5"/>
+                        <circle cx="226.6" cy="167.5" r="4" data-r="Magnussen, Las Vegas GP 2024|12|12.9"/>
+                        <circle cx="211.4" cy="158.6" r="4" data-r="Hulkenberg, Las Vegas GP 2025|11|13.5"/>
+                        <circle cx="272.3" cy="157.6" r="4" data-r="Sainz, Chinese GP 2025|15|13.6"/>
+                        <circle cx="89.7" cy="288.1" r="4" data-r="Sainz, Miami GP 2024|3|5.0"/>
+                        <circle cx="150.5" cy="271.2" r="4" data-r="Sainz, Mexico City GP 2025|7|6.1"/>
+                        <circle cx="104.9" cy="322.9" r="4" data-r="Russell, Singapore GP 2024|4|2.7"/>
+                        <circle cx="150.5" cy="291.3" r="4" data-r="Russell, Belgian GP 2024|7|4.8"/>
+                        <circle cx="181.0" cy="256.6" r="4" data-r="Magnussen, United States GP 2024|9|7.1"/>
+                        <circle cx="348.3" cy="65.6" r="4" data-r="Bottas, Monaco GP 2026|20|19.6"/>
+                        <circle cx="104.9" cy="266.2" r="4" data-r="Hulkenberg, Abu Dhabi GP 2024|4|6.4"/>
+                        <circle cx="89.7" cy="313.3" r="4" data-r="Piastri, Monaco GP 2025|3|3.3"/>
+                        <circle cx="104.9" cy="307.5" r="4" data-r="Norris, Australian GP 2024|4|3.7"/>
+                        <circle cx="196.2" cy="226.5" r="4" data-r="Hulkenberg, Emilia Romagna GP 2024|10|9.0"/>
+                        <circle cx="135.3" cy="276.0" r="4" data-r="Antonelli, Spanish GP 2025|6|5.8"/>
+                        <circle cx="89.7" cy="284.7" r="4" data-r="Antonelli, Dutch GP 2026|3|5.2"/>
+                        <circle cx="196.2" cy="256.4" r="4" data-r="Ocon, Austrian GP 2024|10|7.1"/>
+                        <circle cx="181.0" cy="249.9" r="4" data-r="Hadjar, Canadian GP 2025|9|7.5"/>
+                        <circle cx="257.0" cy="159.9" r="4" data-r="Albon, British GP 2025|14|13.4"/>
+                        <circle cx="272.3" cy="193.0" r="4" data-r="Bearman, Saudi Arabian GP 2025|15|11.2"/>
+                        <circle cx="196.2" cy="245.4" r="4" data-r="Alonso, United States GP 2025|10|7.8"/>
+                        <circle cx="333.1" cy="57.1" r="4" data-r="Perez, Austrian GP 2026|19|20.2"/>
+                        <circle cx="287.5" cy="96.6" r="4" data-r="Hulkenberg, Spanish GP 2025|16|17.6"/>
+                        <circle cx="120.1" cy="311.0" r="4" data-r="Sainz, Emilia Romagna GP 2024|5|3.5"/>
+                        <circle cx="181.0" cy="259.6" r="4" data-r="Bortoleto, Dutch GP 2026|9|6.9"/>
+                        <circle cx="150.5" cy="318.3" r="4" data-r="Verstappen, Bahrain GP 2025|7|3.0"/>
+                        <circle cx="226.6" cy="185.6" r="4" data-r="Lawson, Saudi Arabian GP 2025|12|11.7"/>
+                        <circle cx="257.0" cy="182.4" r="4" data-r="Magnussen, Singapore GP 2024|14|11.9"/>
+                        <circle cx="120.1" cy="299.9" r="4" data-r="Verstappen, Austrian GP 2026|5|4.2"/>
+                        <circle cx="241.8" cy="172.9" r="4" data-r="Perez, São Paulo GP 2024|13|12.6"/>
+                        <circle cx="317.9" cy="103.8" r="4" data-r="Magnussen, Japanese GP 2024|18|17.1"/>
+                        <circle cx="89.7" cy="240.2" r="4" data-r="Alonso, Chinese GP 2024|3|8.1"/>
+                        <circle cx="272.3" cy="157.0" r="4" data-r="Colapinto, Japanese GP 2026|15|13.6"/>
+                        <circle cx="211.4" cy="167.5" r="4" data-r="Gasly, Japanese GP 2025|11|12.9"/>
+                        <circle cx="104.9" cy="308.3" r="4" data-r="Piastri, Qatar GP 2024|4|3.7"/>
+                        <circle cx="272.3" cy="150.7" r="4" data-r="Albon, Qatar GP 2025|15|14.0"/>
+                        <circle cx="348.3" cy="114.8" r="4" data-r="Bortoleto, Saudi Arabian GP 2025|20|16.4"/>
+                        <circle cx="89.7" cy="294.2" r="4" data-r="Piastri, Italian GP 2026|3|4.6"/>
+                        <circle cx="74.4" cy="327.8" r="4" data-r="Norris, Qatar GP 2025|2|2.4"/>
+                        <circle cx="226.6" cy="157.0" r="4" data-r="Albon, Australian GP 2024|12|13.6"/>
+                        <circle cx="120.1" cy="310.1" r="4" data-r="Leclerc, Spanish GP 2026|5|3.5"/>
+                        <circle cx="302.7" cy="85.7" r="4" data-r="Ocon, Austrian GP 2025|17|18.3"/>
+                        <circle cx="165.7" cy="264.1" r="4" data-r="Bearman, São Paulo GP 2025|8|6.6"/>
+                        <circle cx="165.7" cy="272.1" r="4" data-r="Hadjar, Singapore GP 2025|8|6.0"/>
+                        <circle cx="287.5" cy="165.1" r="4" data-r="Bearman, Belgian GP 2026|16|13.1"/>
+                        <circle cx="120.1" cy="247.7" r="4" data-r="Alonso, Japanese GP 2024|5|7.6"/>
+                        <circle cx="348.3" cy="80.3" r="4" data-r="Sargeant, Dutch GP 2024|20|18.6"/>
+                        <circle cx="104.9" cy="250.8" r="4" data-r="Alonso, Saudi Arabian GP 2024|4|7.4"/>
+                        <circle cx="104.9" cy="294.5" r="4" data-r="Leclerc, Chinese GP 2026|4|4.6"/>
+                        <circle cx="287.5" cy="189.5" r="4" data-r="Hulkenberg, Miami GP 2025|16|11.5"/>
+                        <circle cx="196.2" cy="240.4" r="4" data-r="Albon, Monaco GP 2025|10|8.1"/>
+                        <circle cx="165.7" cy="252.5" r="4" data-r="Bearman, British GP 2025|8|7.3"/>
+                        <circle cx="104.9" cy="297.4" r="4" data-r="Russell, Mexico City GP 2025|4|4.4"/>
+                        <circle cx="196.2" cy="251.8" r="4" data-r="Hulkenberg, Italian GP 2024|10|7.4"/>
+                        <circle cx="89.7" cy="318.0" r="4" data-r="Leclerc, Bahrain GP 2025|3|3.0"/>
+                        <circle cx="333.1" cy="85.1" r="4" data-r="Zhou, Australian GP 2024|19|18.3"/>
+                        <circle cx="59.2" cy="324.7" r="4" data-r="Antonelli, British GP 2026|1|2.6"/>
+                        <circle cx="120.1" cy="299.7" r="4" data-r="Piastri, United States GP 2024|5|4.2"/>
+                        <circle cx="150.5" cy="273.3" r="4" data-r="Antonelli, United States GP 2025|7|6.0"/>
+                        <circle cx="89.7" cy="268.7" r="4" data-r="Leclerc, São Paulo GP 2025|3|6.3"/>
+                        <circle cx="302.7" cy="99.4" r="4" data-r="Bearman, São Paulo GP 2024|17|17.4"/>
+                        <circle cx="196.2" cy="234.5" r="4" data-r="Alonso, Australian GP 2024|10|8.5"/>
+                        <circle cx="104.9" cy="284.9" r="4" data-r="Leclerc, Japanese GP 2025|4|5.2"/>
+                        <circle cx="348.3" cy="97.5" r="4" data-r="Hamilton, Las Vegas GP 2025|20|17.5"/>
+                        <circle cx="74.4" cy="319.2" r="4" data-r="Verstappen, Mexico City GP 2024|2|2.9"/>
+                        <circle cx="348.3" cy="84.2" r="4" data-r="Sargeant, Spanish GP 2024|20|18.4"/>
+                        <circle cx="272.3" cy="181.3" r="4" data-r="Ricciardo, British GP 2024|15|12.0"/>
+                        <circle cx="120.1" cy="288.3" r="4" data-r="Russell, Japanese GP 2025|5|5.0"/>
+                        <circle cx="287.5" cy="100.4" r="4" data-r="Bearman, Emilia Romagna GP 2025|16|17.3"/>
+                        <circle cx="272.3" cy="161.9" r="4" data-r="Magnussen, Monaco GP 2024|15|13.3"/>
+                        <circle cx="211.4" cy="170.5" r="4" data-r="Bearman, Abu Dhabi GP 2025|11|12.7"/>
+                        <circle cx="196.2" cy="255.0" r="4" data-r="Gasly, British GP 2025|10|7.2"/>
+                        <circle cx="181.0" cy="279.3" r="4" data-r="Norris, Italian GP 2026|9|5.6"/>
+                        <circle cx="272.3" cy="163.1" r="4" data-r="Ocon, Canadian GP 2025|15|13.2"/>
+                        <circle cx="196.2" cy="161.3" r="4" data-r="Bortoleto, Australian GP 2026|10|13.3"/>
+                        <circle cx="302.7" cy="77.5" r="4" data-r="Alonso, Miami GP 2026|17|18.8"/>
+                        <circle cx="74.4" cy="318.0" r="4" data-r="Sainz, Las Vegas GP 2024|2|3.0"/>
+                        <circle cx="241.8" cy="172.2" r="4" data-r="Tsunoda, British GP 2024|13|12.6"/>
+                        <circle cx="74.4" cy="275.2" r="4" data-r="Piastri, Belgian GP 2025|2|5.8"/>
+                        <circle cx="257.0" cy="160.3" r="4" data-r="Stroll, Azerbaijan GP 2024|14|13.4"/>
+                        <circle cx="165.7" cy="248.6" r="4" data-r="Hamilton, Australian GP 2025|8|7.6"/>
+                        <circle cx="165.7" cy="264.8" r="4" data-r="Stroll, Dutch GP 2024|8|6.5"/>
+                        <circle cx="135.3" cy="310.8" r="4" data-r="Norris, Austrian GP 2026|6|3.5"/>
+                        <circle cx="196.2" cy="176.2" r="4" data-r="Leclerc, Barcelona GP 2026|10|12.3"/>
+                        <circle cx="196.2" cy="231.4" r="4" data-r="Albon, Canadian GP 2024|10|8.7"/>
+                        <circle cx="120.1" cy="264.3" r="4" data-r="Russell, Azerbaijan GP 2025|5|6.5"/>
+                        <circle cx="59.2" cy="291.2" r="4" data-r="Russell, Australian GP 2026|1|4.8"/>
+                        <circle cx="89.7" cy="301.8" r="4" data-r="Verstappen, Australian GP 2025|3|4.1"/>
+                        <circle cx="120.1" cy="277.9" r="4" data-r="Leclerc, Australian GP 2024|5|5.7"/>
+                        <circle cx="196.2" cy="250.6" r="4" data-r="Tsunoda, Italian GP 2025|10|7.5"/>
+                        <circle cx="89.7" cy="283.3" r="4" data-r="Leclerc, Belgian GP 2025|3|5.3"/>
+                        <circle cx="196.2" cy="247.8" r="4" data-r="Stroll, Saudi Arabian GP 2024|10|7.6"/>
+                        <circle cx="226.6" cy="178.0" r="4" data-r="Albon, Saudi Arabian GP 2024|12|12.2"/>
+                        <circle cx="226.6" cy="157.4" r="4" data-r="Colapinto, Chinese GP 2026|12|13.6"/>
+                        <circle cx="59.2" cy="309.3" r="4" data-r="Piastri, Dutch GP 2025|1|3.6"/>
+                        <circle cx="196.2" cy="254.1" r="4" data-r="Hamilton, Las Vegas GP 2024|10|7.2"/>
+                        <circle cx="74.4" cy="292.3" r="4" data-r="Hamilton, British GP 2024|2|4.7"/>
+                        <circle cx="165.7" cy="280.5" r="4" data-r="Russell, Chinese GP 2024|8|5.5"/>
+                        <circle cx="272.3" cy="156.6" r="4" data-r="Ocon, Hungarian GP 2026|15|13.6"/>
+                        <circle cx="120.1" cy="322.1" r="4" data-r="Sainz, Italian GP 2024|5|2.8"/>
+                        <circle cx="317.9" cy="92.2" r="4" data-r="Albon, Italian GP 2026|18|17.9"/>
+                        <circle cx="363.6" cy="42.8" r="4" data-r="Stroll, Chinese GP 2026|21|21.1"/>
+                        <circle cx="226.6" cy="170.9" r="4" data-r="Hulkenberg, Japanese GP 2024|12|12.7"/>
+                        <circle cx="272.3" cy="174.8" r="4" data-r="Lawson, Mexico City GP 2025|15|12.4"/>
+                        <circle cx="74.4" cy="299.2" r="4" data-r="Piastri, British GP 2025|2|4.3"/>
+                        <circle cx="196.2" cy="180.5" r="4" data-r="Leclerc, Azerbaijan GP 2025|10|12.1"/>
+                        <circle cx="165.7" cy="295.4" r="4" data-r="Verstappen, Chinese GP 2026|8|4.5"/>
+                        <circle cx="287.5" cy="91.6" r="4" data-r="Perez, Canadian GP 2024|16|17.9"/>
+                        <circle cx="257.0" cy="163.5" r="4" data-r="Gasly, Italian GP 2024|14|13.2"/>
+                        <circle cx="74.4" cy="307.7" r="4" data-r="Piastri, Hungarian GP 2024|2|3.7"/>
+                        <circle cx="241.8" cy="174.0" r="4" data-r="Bearman, Qatar GP 2025|13|12.5"/>
+                        <circle cx="165.7" cy="281.2" r="4" data-r="Lawson, Spanish GP 2026|8|5.4"/>
+                        <circle cx="287.5" cy="165.9" r="4" data-r="Bearman, Canadian GP 2026|16|13.0"/>
+                        <circle cx="226.6" cy="175.3" r="4" data-r="Bortoleto, Austrian GP 2026|12|12.4"/>
+                        <circle cx="59.2" cy="334.7" r="4" data-r="Verstappen, Japanese GP 2025|1|1.9"/>
+                        <circle cx="104.9" cy="262.4" r="4" data-r="Leclerc, Japanese GP 2026|4|6.7"/>
+                        <circle cx="272.3" cy="170.8" r="4" data-r="Alonso, Miami GP 2024|15|12.7"/>
+                        <circle cx="211.4" cy="154.2" r="4" data-r="Albon, Monaco GP 2026|11|13.8"/>
+                        <circle cx="226.6" cy="181.2" r="4" data-r="Hamilton, Emilia Romagna GP 2025|12|12.0"/>
+                        <circle cx="211.4" cy="165.4" r="4" data-r="Hulkenberg, Spanish GP 2026|11|13.1"/>
+                        <circle cx="150.5" cy="308.0" r="4" data-r="Antonelli, British GP 2025|7|3.7"/>
+                        <circle cx="181.0" cy="248.5" r="4" data-r="Hulkenberg, Miami GP 2024|9|7.6"/>
+                        <circle cx="287.5" cy="165.4" r="4" data-r="Colapinto, Australian GP 2026|16|13.1"/>
+                        <circle cx="74.4" cy="305.6" r="4" data-r="Russell, Japanese GP 2026|2|3.8"/>
+                        <circle cx="74.4" cy="303.6" r="4" data-r="Russell, Italian GP 2026|2|4.0"/>
+                        <circle cx="181.0" cy="254.7" r="4" data-r="Bortoleto, Belgian GP 2026|9|7.2"/>
+                        <circle cx="226.6" cy="153.9" r="4" data-r="Magnussen, Austrian GP 2024|12|13.8"/>
+                        <circle cx="317.9" cy="114.1" r="4" data-r="Ricciardo, Spanish GP 2024|18|16.4"/>
+                        <circle cx="59.2" cy="297.3" r="4" data-r="Norris, Singapore GP 2024|1|4.4"/>
+                        <circle cx="211.4" cy="155.2" r="4" data-r="Alonso, Italian GP 2024|11|13.7"/>
+                        <circle cx="211.4" cy="163.6" r="4" data-r="Hadjar, Miami GP 2025|11|13.2"/>
+                        <circle cx="135.3" cy="317.1" r="4" data-r="Russell, Spanish GP 2026|6|3.1"/>
+                        <circle cx="196.2" cy="266.6" r="4" data-r="Albon, Dutch GP 2024|10|6.4"/>
+                        <circle cx="287.5" cy="124.5" r="4" data-r="Bortoleto, Monaco GP 2025|16|15.7"/>
+                        <circle cx="333.1" cy="106.6" r="4" data-r="Hamilton, United States GP 2024|19|16.9"/>
+                        <circle cx="348.3" cy="79.6" r="4" data-r="Tsunoda, Emilia Romagna GP 2025|20|18.7"/>
+                        <circle cx="287.5" cy="150.7" r="4" data-r="Albon, Spanish GP 2026|16|14.0"/>
+                        <circle cx="378.8" cy="59.9" r="4" data-r="Perez, Hungarian GP 2026|22|20.0"/>
+                        <circle cx="104.9" cy="313.7" r="4" data-r="Antonelli, Bahrain GP 2025|4|3.3"/>
+                        <circle cx="196.2" cy="266.7" r="4" data-r="Colapinto, Canadian GP 2026|10|6.4"/>
+                        <circle cx="272.3" cy="164.7" r="4" data-r="Ocon, Australian GP 2024|15|13.1"/>
+                        <circle cx="165.7" cy="235.7" r="4" data-r="Alonso, Qatar GP 2025|8|8.4"/>
+                        <circle cx="363.6" cy="57.2" r="4" data-r="Alonso, Japanese GP 2026|21|20.2"/>
+                        <circle cx="302.7" cy="81.2" r="4" data-r="Gasly, Australian GP 2024|17|18.6"/>
+                        <circle cx="211.4" cy="176.1" r="4" data-r="Stroll, Miami GP 2024|11|12.3"/>
+                        <circle cx="257.0" cy="169.4" r="4" data-r="Stroll, Spanish GP 2024|14|12.8"/>
+                        <circle cx="211.4" cy="173.3" r="4" data-r="Sainz, Monaco GP 2025|11|12.5"/>
+                        <circle cx="196.2" cy="255.8" r="4" data-r="Albon, Azerbaijan GP 2024|10|7.1"/>
+                        <circle cx="196.2" cy="230.2" r="4" data-r="Tsunoda, Miami GP 2025|10|8.8"/>
+                        <circle cx="317.9" cy="89.6" r="4" data-r="Stroll, British GP 2025|18|18.0"/>
+                        <circle cx="135.3" cy="286.2" r="4" data-r="Hamilton, Belgian GP 2026|6|5.1"/>
+                        <circle cx="59.2" cy="322.5" r="4" data-r="Verstappen, Austrian GP 2024|1|2.7"/>
+                        <circle cx="333.1" cy="169.4" r="4" data-r="Stroll, Miami GP 2025|19|12.8"/>
+                        <circle cx="165.7" cy="251.0" r="4" data-r="Tsunoda, Singapore GP 2024|8|7.4"/>
+                        <circle cx="317.9" cy="85.7" r="4" data-r="Stroll, Canadian GP 2025|18|18.3"/>
+                        <circle cx="181.0" cy="249.0" r="4" data-r="Hadjar, Abu Dhabi GP 2025|9|7.6"/>
+                        <circle cx="348.3" cy="88.0" r="4" data-r="Stroll, Las Vegas GP 2024|20|18.1"/>
+                        <circle cx="333.1" cy="94.5" r="4" data-r="Colapinto, Abu Dhabi GP 2024|19|17.7"/>
+                        <circle cx="302.7" cy="95.5" r="4" data-r="Ocon, Qatar GP 2025|17|17.6"/>
+                        <circle cx="241.8" cy="156.1" r="4" data-r="Stroll, Abu Dhabi GP 2024|13|13.7"/>
+                        <circle cx="59.2" cy="299.9" r="4" data-r="Norris, Hungarian GP 2026|1|4.2"/>
+                        <circle cx="211.4" cy="152.2" r="4" data-r="Ocon, Las Vegas GP 2024|11|13.9"/>
+                        <circle cx="196.2" cy="250.0" r="4" data-r="Tsunoda, Bahrain GP 2025|10|7.5"/>
+                        <circle cx="120.1" cy="259.9" r="4" data-r="Hadjar, British GP 2026|5|6.8"/>
+                        <circle cx="302.7" cy="102.7" r="4" data-r="Albon, Mexico City GP 2025|17|17.2"/>
+                        <circle cx="181.0" cy="268.1" r="4" data-r="Colapinto, Azerbaijan GP 2024|9|6.3"/>
+                        <circle cx="181.0" cy="283.4" r="4" data-r="Hulkenberg, Las Vegas GP 2024|9|5.3"/>
+                        <circle cx="287.5" cy="93.1" r="4" data-r="Colapinto, Azerbaijan GP 2025|16|17.8"/>
+                        <circle cx="226.6" cy="169.7" r="4" data-r="Sainz, Canadian GP 2024|12|12.8"/>
+                        <circle cx="120.1" cy="269.7" r="4" data-r="Piastri, Australian GP 2026|5|6.2"/>
+                        <circle cx="150.5" cy="298.6" r="4" data-r="Russell, Hungarian GP 2026|7|4.3"/>
+                        <circle cx="59.2" cy="310.4" r="4" data-r="Norris, Australian GP 2025|1|3.5"/>
+                        <circle cx="165.7" cy="285.5" r="4" data-r="Perez, Italian GP 2024|8|5.2"/>
+                        <circle cx="74.4" cy="323.5" r="4" data-r="Norris, Dutch GP 2025|2|2.7"/>
+                        <circle cx="89.7" cy="279.9" r="4" data-r="Sainz, Las Vegas GP 2025|3|5.5"/>
+                        <circle cx="211.4" cy="163.1" r="4" data-r="Alonso, Azerbaijan GP 2025|11|13.2"/>
+                        <circle cx="257.0" cy="185.1" r="4" data-r="Hadjar, Saudi Arabian GP 2025|14|11.8"/>
+                        <circle cx="257.0" cy="156.7" r="4" data-r="Gasly, United States GP 2025|14|13.6"/>
+                        <circle cx="211.4" cy="183.3" r="4" data-r="Tsunoda, Mexico City GP 2025|11|11.9"/>
+                        <circle cx="89.7" cy="320.6" r="4" data-r="Piastri, Italian GP 2025|3|2.9"/>
+                        <circle cx="59.2" cy="314.5" r="4" data-r="Verstappen, Belgian GP 2024|1|3.2"/>
+                        <circle cx="104.9" cy="295.0" r="4" data-r="Leclerc, Mexico City GP 2024|4|4.5"/>
+                        <circle cx="59.2" cy="298.1" r="4" data-r="Antonelli, Monaco GP 2026|1|4.3"/>
+                        <circle cx="181.0" cy="295.1" r="4" data-r="Ricciardo, Hungarian GP 2024|9|4.5"/>
+                        <circle cx="211.4" cy="160.5" r="4" data-r="Tsunoda, Bahrain GP 2024|11|13.4"/>
+                        <circle cx="181.0" cy="257.7" r="4" data-r="Albon, Monaco GP 2024|9|7.0"/>
+                        <circle cx="348.3" cy="90.8" r="4" data-r="Stroll, Dutch GP 2025|20|18.0"/>
+                        <circle cx="348.3" cy="67.1" r="4" data-r="Bottas, Japanese GP 2026|20|19.5"/>
+                        <circle cx="211.4" cy="178.7" r="4" data-r="Lawson, Miami GP 2026|11|12.2"/>
+                        <circle cx="135.3" cy="293.6" r="4" data-r="Russell, São Paulo GP 2025|6|4.6"/>
+                        <circle cx="135.3" cy="276.3" r="4" data-r="Hulkenberg, Singapore GP 2024|6|5.8"/>
+                        <circle cx="226.6" cy="155.1" r="4" data-r="Sainz, Abu Dhabi GP 2025|12|13.7"/>
+                        <circle cx="181.0" cy="279.8" r="4" data-r="Sainz, Dutch GP 2025|9|5.5"/>
+                        <circle cx="272.3" cy="115.7" r="4" data-r="Ricciardo, Dutch GP 2024|15|16.3"/>
+                        <circle cx="120.1" cy="275.3" r="4" data-r="Hamilton, Chinese GP 2025|5|5.8"/>
+                        <circle cx="333.1" cy="94.0" r="4" data-r="Bearman, Dutch GP 2025|19|17.7"/>
+                        <circle cx="287.5" cy="81.8" r="4" data-r="Gasly, Chinese GP 2025|16|18.5"/>
+                        <circle cx="211.4" cy="177.2" r="4" data-r="Hamilton, Dutch GP 2024|11|12.3"/>
+                        <circle cx="348.3" cy="186.2" r="4" data-r="Bearman, Miami GP 2025|20|11.7"/>
+                        <circle cx="317.9" cy="80.8" r="4" data-r="Zhou, Dutch GP 2024|18|18.6"/>
+                        <circle cx="348.3" cy="82.9" r="4" data-r="Zhou, Austrian GP 2024|20|18.5"/>
+                        <circle cx="302.7" cy="104.4" r="4" data-r="Ocon, British GP 2026|17|17.1"/>
+                        <circle cx="302.7" cy="85.3" r="4" data-r="Zhou, Emilia Romagna GP 2024|17|18.3"/>
+                        <circle cx="135.3" cy="308.8" r="4" data-r="Leclerc, Hungarian GP 2024|6|3.6"/>
+                        <circle cx="165.7" cy="296.7" r="4" data-r="Piastri, British GP 2026|8|4.4"/>
+                        <circle cx="257.0" cy="97.8" r="4" data-r="Ocon, Bahrain GP 2025|14|17.5"/>
+                        <circle cx="241.8" cy="151.6" r="4" data-r="Ocon, United States GP 2024|13|14.0"/>
+                        <circle cx="120.1" cy="320.0" r="4" data-r="Verstappen, Las Vegas GP 2024|5|2.9"/>
+                        <circle cx="104.9" cy="284.8" r="4" data-r="Leclerc, Las Vegas GP 2024|4|5.2"/>
+                        <circle cx="302.7" cy="116.6" r="4" data-r="Stroll, Singapore GP 2024|17|16.3"/>
+                        <circle cx="317.9" cy="80.0" r="4" data-r="Zhou, Monaco GP 2024|18|18.7"/>
+                        <circle cx="74.4" cy="305.4" r="4" data-r="Piastri, Monaco GP 2024|2|3.9"/>
+                        <circle cx="241.8" cy="203.9" r="4" data-r="Bortoleto, Miami GP 2025|13|10.5"/>
+                        <circle cx="150.5" cy="302.6" r="4" data-r="Norris, Canadian GP 2025|7|4.0"/>
+                        <circle cx="150.5" cy="176.2" r="4" data-r="Albon, Miami GP 2025|7|12.3"/>
+                        <circle cx="211.4" cy="177.1" r="4" data-r="Bortoleto, British GP 2026|11|12.3"/>
+                        <circle cx="135.3" cy="260.9" r="4" data-r="Hadjar, Barcelona GP 2026|6|6.8"/>
+                        <circle cx="150.5" cy="264.9" r="4" data-r="Albon, São Paulo GP 2024|7|6.5"/>
+                        <circle cx="317.9" cy="105.5" r="4" data-r="Ocon, Emilia Romagna GP 2025|18|17.0"/>
+                        <circle cx="150.5" cy="283.5" r="4" data-r="Hamilton, Japanese GP 2024|7|5.3"/>
+                        <circle cx="241.8" cy="164.7" r="4" data-r="Gasly, Belgian GP 2025|13|13.1"/>
+                        <circle cx="150.5" cy="285.6" r="4" data-r="Hamilton, Dutch GP 2025|7|5.2"/>
+                        <circle cx="135.3" cy="234.3" r="4" data-r="Sainz, Miami GP 2025|6|8.5"/>
+                        <circle cx="333.1" cy="97.5" r="4" data-r="Ocon, Australian GP 2025|19|17.5"/>
+                        <circle cx="181.0" cy="262.7" r="4" data-r="Albon, Japanese GP 2025|9|6.7"/>
+                        <circle cx="150.5" cy="252.1" r="4" data-r="Alonso, Dutch GP 2024|7|7.4"/>
+                        <circle cx="317.9" cy="103.1" r="4" data-r="Hamilton, Chinese GP 2024|18|17.1"/>
+                        <circle cx="135.3" cy="308.8" r="4" data-r="Sainz, Spanish GP 2024|6|3.6"/>
+                        <circle cx="302.7" cy="98.0" r="4" data-r="Bottas, Dutch GP 2024|17|17.5"/>
+                        <circle cx="74.4" cy="314.2" r="4" data-r="Verstappen, Canadian GP 2025|2|3.3"/>
+                        <circle cx="120.1" cy="316.8" r="4" data-r="Ricciardo, Canadian GP 2024|5|3.1"/>
+                        <circle cx="104.9" cy="283.3" r="4" data-r="Russell, Australian GP 2025|4|5.3"/>
+                        <circle cx="363.6" cy="73.7" r="4" data-r="Alonso, Monaco GP 2026|21|19.1"/>
+                        <circle cx="89.7" cy="311.7" r="4" data-r="Norris, British GP 2024|3|3.4"/>
+                        <circle cx="287.5" cy="92.1" r="4" data-r="Perez, Hungarian GP 2024|16|17.9"/>
+                        <circle cx="241.8" cy="181.0" r="4" data-r="Magnussen, Saudi Arabian GP 2024|13|12.0"/>
+                        <circle cx="287.5" cy="117.5" r="4" data-r="Perez, Monaco GP 2024|16|16.2"/>
+                        <circle cx="257.0" cy="168.5" r="4" data-r="Gasly, Australian GP 2026|14|12.8"/>
+                        </g><g class="f1-text">
+                        <text x="59.2" y="384" text-anchor="middle">1</text><text x="34" y="353.3" text-anchor="end">1</text>
+                        <text x="120.1" y="384" text-anchor="middle">5</text><text x="34" y="292.4" text-anchor="end">5</text>
+                        <text x="196.2" y="384" text-anchor="middle">10</text><text x="34" y="216.3" text-anchor="end">10</text>
+                        <text x="272.3" y="384" text-anchor="middle">15</text><text x="34" y="140.2" text-anchor="end">15</text>
+                        <text x="348.3" y="384" text-anchor="middle">20</text><text x="34" y="64.2" text-anchor="end">20</text>
+                        <text x="219.0" y="405" text-anchor="middle">Actual position</text><text transform="translate(11 189.0) rotate(-90)" text-anchor="middle">Predicted</text></g></svg>
+                    <figcaption><span>64% land within two places (shaded).</span><span class="f1-read" aria-hidden="true"></span></figcaption>
+                </figure>
             </div>
         </section>
 

@@ -51,4 +51,33 @@ if (!reduced.matches && 'IntersectionObserver' in window && targets.length) {
     }), { threshold: .4 });
     targets.forEach(el => io.observe(el));
 }
+
+// Scatter plot: name the dot nearest the pointer.
+document.querySelectorAll('.f1-plot').forEach(plot => {
+    const svg = plot.querySelector('svg');
+    const read = plot.querySelector('.f1-read');
+    const dots = [...svg.querySelectorAll('circle')].map(el => ({ el, x: +el.getAttribute('cx'), y: +el.getAttribute('cy') }));
+    let on = null;
+    function show(dot) {
+        if (dot === on) return;
+        on?.el.classList.remove('is-on');
+        on = dot;
+        if (!dot) { read.textContent = ''; return; }
+        dot.el.classList.add('is-on');
+        const [name, actual, predicted] = dot.el.dataset.r.split('|');
+        read.textContent = `${name}: qualified ${actual}, predicted ${predicted}`;
+    }
+    function locate(event) {
+        const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        let best = null, reach = 20;
+        for (const dot of dots) {
+            const d = Math.hypot(dot.x - p.x, dot.y - p.y);
+            if (d < reach) { reach = d; best = dot; }
+        }
+        show(best);
+    }
+    svg.addEventListener('pointermove', locate);
+    svg.addEventListener('pointerdown', locate);
+    svg.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') show(null); });
+});
 })();
