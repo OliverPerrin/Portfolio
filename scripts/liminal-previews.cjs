@@ -8,6 +8,18 @@ const pages = [
     ['rope', '/studio/figures/rope-rotation', /rotary position|RoPE/i],
 ];
 
+// GitHub's machines have no graphics card, and the homepage leaves out its grid on those. Hide that from the
+// page: with reduced motion it draws the grid once, which a processor can manage.
+function allowSoftwareDrawing() {
+    const { getContext } = HTMLCanvasElement.prototype, { getExtension } = WebGL2RenderingContext.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+        return getContext.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    };
+    WebGL2RenderingContext.prototype.getExtension = function (name) {
+        return name === 'WEBGL_debug_renderer_info' ? null : getExtension.call(this, name);
+    };
+}
+
 function changed(file, image) {
     if (!fs.existsSync(file)) return true;
     const old = PNG.sync.read(fs.readFileSync(file));
@@ -26,6 +38,7 @@ async function capture(browser, [name, path, expected]) {
         viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', colorScheme: 'dark'
     });
     try {
+        await page.addInitScript(allowSoftwareDrawing);
         const url = 'https://liminalml.com' + path;
         const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 });
         if (!response?.ok() || page.url() !== url) throw Error('Unexpected response for ' + url);
@@ -35,6 +48,7 @@ async function capture(browser, [name, path, expected]) {
         if (await decline.isVisible()) await decline.click();
         await page.waitForFunction(() => !/preparing the scientific figure|we use cookies/i.test(document.body.innerText),
             null, { timeout: 15000 });
+        if (name === 'landing') await page.locator('.hl-world[data-ready]').waitFor({ timeout: 30000 });
         await page.evaluate(() => document.fonts.ready);
         const body = await page.locator('body').innerText();
         if (!expected.test(body) || body.length < 200 || /application error|we use cookies/i.test(body)) {
